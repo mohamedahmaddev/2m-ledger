@@ -1,6 +1,7 @@
 'use strict';
 const bcrypt = require('bcryptjs');
 const db = require('./db');
+const base = require('./base');
 
 function hash(password) {
   return bcrypt.hashSync(password, 10);
@@ -11,7 +12,7 @@ function check(password, stored) {
 }
 
 function requireLogin(req, res, next) {
-  if (!req.session || !req.session.userId) return res.redirect('/login');
+  if (!req.session || !req.session.userId) return res.redirect(base + '/login');
   res.locals.user = req.session.user || null;
   next();
 }
