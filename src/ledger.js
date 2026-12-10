@@ -112,12 +112,59 @@ async function customers() {
       coalesce(sum(case when e.kind = 'sale' and not e.paid then e.amount
                         when e.kind = 'collection' then -e.amount else 0 end), 0) as balance,
       coalesce(sum(case when e.kind = 'sale' then e.amount else 0 end), 0) as total_sales,
-      count(case when e.kind = 'sale' then 1 end) as sales_count
+      count(case when e.kind = 'sale' then 1 end) as sales_count,
+      (select count(*) from orders o where o.customer_id = c.id and o.status = 'pending') as pending_orders
     from customers c
     left join live_entries e on e.customer_id = c.id
     group by c.id, c.name, c.phone, c.note
     order by balance desc, c.name`);
-  return r.rows.map((c) => ({ ...c, balance: Number(c.balance), total_sales: Number(c.total_sales), sales_count: Number(c.sales_count) }));
+  return r.rows.map((c) => ({ ...c, balance: Number(c.balance), total_sales: Number(c.total_sales), sales_count: Number(c.sales_count), pending_orders: Number(c.pending_orders || 0) }));
+}
+
+
+// ---------- orders (طلبات) ----------
+async function orders(customerId) {
+  const r = await db.query(`
+    select o.*, u.name as created_by_name
+    from orders o left join users u on u.id = o.created_by
+    where o.customer_id = $1
+    order by (o.status = 'delivered'), o.order_date desc, o.id desc`, [customerId]);
+  return r.rows.map((o) => ({
+    ...o,
+    price: o.price === null ? null : Number(o.price),
+    order_date: isoDate(o.order_date),
+  }));
+}
+
+async function addOrder({ customer_id, item, variant, price, order_date, note }, user) {
+  const name = String(item || '').trim();
+  if (!name) throw new Error('اكتب اسم الطلب');
+  const r = await db.query(
+    `insert into orders (customer_id, item, variant, price, order_date, note, created_by)
+     values ($1,$2,$3,$4,$5,$6,$7) returning id`,
+    [customer_id, name, (variant || '').trim() || null, price === null || price === '' || price === undefined ? null : price, order_date || isoDate(new Date()), (note || '').trim() || null, (user && user.id) || null]);
+  return r.rows[0].id;
+}
+
+async function deliverOrder(id, user) {
+  const r = await db.query(
+    `update orders set status = 'delivered', delivered_at = now() where id = $1 and status = 'pending' returning customer_id`,
+    [id]);
+  return r.rows[0] || null;
+}
+
+async function deleteOrder(id) {
+  const r = await db.query('delete from orders where id = $1 returning customer_id', [id]);
+  return r.rows[0] || null;
+}
+
+async function pendingOrders() {
+  const r = await db.query(`
+    select o.id, o.item, o.variant, o.price, o.order_date, c.name as customer_name, c.id as customer_id
+    from orders o join customers c on c.id = o.customer_id
+    where o.status = 'pending'
+    order by o.order_date desc, o.id desc limit 50`);
+  return r.rows.map((o) => ({ ...o, price: o.price === null ? null : Number(o.price), order_date: isoDate(o.order_date) }));
 }
 
 async function recentEntries(limit) {
@@ -343,4 +390,4 @@ async function trash(limit = 100) {
   }));
 }
 
-module.exports = { updateEntry, restoreEntry, trash, products, stockSummary, addProduct, adjustProduct, summary, monthSummary, partners, funding, addFundingNeed, customers, recentEntries, listEntries, byCategory, byMethod, addEntry, deleteEntry, findOrCreateCustomer, CASH_EXPR, topItems, dailySeries, monthlySeries, stats };
+module.exports = { orders, addOrder, deliverOrder, deleteOrder, pendingOrders, updateEntry, restoreEntry, trash, products, stockSummary, addProduct, adjustProduct, summary, monthSummary, partners, funding, addFundingNeed, customers, recentEntries, listEntries, byCategory, byMethod, addEntry, deleteEntry, findOrCreateCustomer, CASH_EXPR, topItems, dailySeries, monthlySeries, stats };

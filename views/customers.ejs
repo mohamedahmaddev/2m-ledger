@@ -24,7 +24,7 @@
       <span class="avatar"><%= c.name.trim().charAt(0) %></span>
       <a class="grow" href="<%= base %>/customers/<%= c.id %>">
         <b><%= c.name %></b>
-        <small><%= c.sales_count %> عملية · إجمالي <%= egp(c.total_sales) %></small>
+        <small><%= c.sales_count %> عملية · إجمالي <%= egp(c.total_sales) %><%= c.pending_orders ? ' · ' + c.pending_orders + ' طلب قيد التجهيز' : '' %></small>
       </a>
       <% if (c.balance > 0) { %>
         <strong class="out"><%= egp(c.balance) %></strong>

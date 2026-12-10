@@ -187,7 +187,42 @@ router.get('/customers/:id', requireLogin, async (req, res) => {
   const withRun = chrono.map((e) => { run += delta(e); return { ...e, after: run }; }).reverse();
   const took = entries.filter((e) => e.kind === 'sale' && !e.paid).reduce((a, e) => a + e.amount, 0);
   const paid = entries.filter((e) => e.kind === 'collection').reduce((a, e) => a + e.amount, 0);
-  res.render('customer', { title: customer.name, customer, entries: withRun, balance, took, paid });
+  const customerOrders = await ledger.orders(id);
+  const pendingCount = customerOrders.filter((o) => o.status === 'pending').length;
+  const flash = req.query.order === '1' ? 'اتضاف الطلب ✓' : req.query.delivered === '1' ? 'اتعلّم إنه اتسلّم ✓' : null;
+  res.render('customer', { title: customer.name, customer, entries: withRun, balance, took, paid, orders: customerOrders, pendingCount, flash });
+});
+
+
+router.post('/customers/:id/orders', requireLogin, async (req, res) => {
+  const id = Number(req.params.id);
+  const priceRaw = String(req.body.price || '').trim();
+  try {
+    await ledger.addOrder({
+      customer_id: id,
+      item: req.body.item,
+      variant: req.body.variant,
+      price: priceRaw ? fmt.parseAmount(priceRaw) : null,
+      order_date: req.body.order_date || fmt.today(),
+      note: req.body.note,
+    }, currentUser(req));
+    res.redirect(base + `/customers/${id}?order=1`);
+  } catch (e) {
+    res.status(400).render('error', { title: 'مشكلة', message: String(e.message || e) });
+  }
+});
+
+router.post('/orders/:id/deliver', requireLogin, async (req, res) => {
+  const id = Number(req.params.id);
+  const row = await ledger.deliverOrder(id, currentUser(req));
+  if (!row) return res.status(404).render('error', { title: 'مش موجود', message: 'الطلب ده مش موجود أو اتسلّم قبل كده.' });
+  res.redirect(base + `/customers/${row.customer_id}?delivered=1`);
+});
+
+router.post('/orders/:id/delete', requireLogin, async (req, res) => {
+  const id = Number(req.params.id);
+  const row = await ledger.deleteOrder(id);
+  res.redirect(base + (row ? `/customers/${row.customer_id}` : '/customers'));
 });
 
 router.post('/customers/:id/sale', requireLogin, async (req, res) => {

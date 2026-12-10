@@ -74,3 +74,21 @@ alter table entries add column if not exists unit_cost numeric(12,2);
 
 -- everything the app counts reads this view, so a deleted entry stops counting everywhere
 create or replace view live_entries as select * from entries where deleted_at is null;
+
+-- طلبات العملاء: طلب بيتجهز، ولسه مش بيع لحد ما يتسلّم
+create table if not exists orders (
+  id serial primary key,
+  customer_id int not null references customers(id) on delete cascade,
+  item text not null,
+  variant text,
+  price numeric(12,2),
+  status text not null default 'pending',
+  order_date date not null default current_date,
+  delivered_at timestamptz,
+  note text,
+  created_by int references users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+alter table orders drop constraint if exists orders_status_ck;
+alter table orders add constraint orders_status_ck check (status in ('pending','delivered'));
+create index if not exists orders_customer_idx on orders (customer_id, status);

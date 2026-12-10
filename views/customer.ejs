@@ -1,6 +1,7 @@
 <%- include('partials/head') %>
 <%- include('partials/top') %>
 <main class="wrap">
+  <% if (flash) { %><div class="toast"><%= flash %></div><% } %>
   <div class="page-head">
     <h1 class="h1"><%= customer.name %></h1>
     <a class="link" href="<%= base %>/customers">رجوع</a>
@@ -13,6 +14,49 @@
       <span>خد بضاعة بـ <b><%= egp(took) %></b></span>
       <span>دفع <b><%= egp(paid) %></b></span>
     </div>
+  </section>
+
+
+  <section class="card">
+    <div class="card-head">
+      <h2>طلبات</h2>
+      <% if (pendingCount > 0) { %><span class="pill"><%= pendingCount %> قيد التجهيز</span><% } %>
+    </div>
+    <% if (!orders.length) { %>
+      <p class="empty">مفيش طلبات للشخص ده.</p>
+    <% } else { %>
+    <ul class="rows wrap">
+      <% orders.forEach(function (o) { var pending = o.status === 'pending'; %>
+      <li>
+        <span class="grow">
+          <b><%= o.item %><%= o.variant ? ' · ' + o.variant : '' %></b>
+          <small><%= arDate(o.order_date) %><%= o.price !== null ? ' · ' + egp(o.price) : '' %><%= pending ? '' : ' · اتسلّم' %></small>
+        </span>
+        <% if (pending) { %>
+        <form method="post" action="<%= base %>/orders/<%= o.id %>/deliver">
+          <button class="btn primary sm" type="submit">تم التسليم</button>
+        </form>
+        <% } else { %>
+        <span class="kind in">اتسلّم</span>
+        <% } %>
+        <form method="post" action="<%= base %>/orders/<%= o.id %>/delete" onsubmit="return confirm('تحذف الطلب ده؟')">
+          <button class="del" type="submit" aria-label="حذف">×</button>
+        </form>
+      </li>
+      <% }) %>
+    </ul>
+    <% } %>
+    <form method="post" action="<%= base %>/customers/<%= customer.id %>/orders" class="form" style="margin-top:10px">
+      <div class="grid2">
+        <label class="field"><span class="field-label">الطلب</span><input name="item" placeholder="مثال: يارا كاندي" required></label>
+        <label class="field"><span class="field-label">التفاصيل</span><input name="variant" placeholder="مثال: زجاجة بلية"></label>
+      </div>
+      <div class="grid2">
+        <label class="field"><span class="field-label">السعر (لو معروف)</span><input name="price" inputmode="decimal" placeholder="اختياري"></label>
+        <label class="field"><span class="field-label">التاريخ</span><input type="date" name="order_date" value="<%= today %>"></label>
+      </div>
+      <button class="btn wide" type="submit">ضيف طلب</button>
+    </form>
   </section>
 
   <% if (balance > 0) { %>
