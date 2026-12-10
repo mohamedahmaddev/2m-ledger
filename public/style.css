@@ -156,6 +156,12 @@ h1, h2, h3 { margin: 0; font-weight: 700; }
 .pick .chip input { display: none; }
 
 .inline-filter { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 2px; font-size: 12.5px; }
+.chips.wrap-all { flex-wrap: wrap; overflow: visible; gap: 6px; padding-bottom: 2px; }
+.chips.wrap-all .chip { font-size: 12.5px; padding: 6px 11px; border-radius: 12px; }
+.filter-stack { flex-direction: column; align-items: stretch; gap: 8px; }
+.filter-stack .field { width: 100%; }
+.filter-stack select { width: 100%; }
+
 
 /* forms */
 .form { display: flex; flex-direction: column; gap: 12px; }

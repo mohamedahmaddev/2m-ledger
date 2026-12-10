@@ -49,12 +49,17 @@ router.get('/', requireLogin, async (req, res) => {
 router.get('/entries', requireLogin, async (req, res) => {
   const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : '';
   const kind = req.query.kind && fmt.KINDS[req.query.kind] ? req.query.kind : '';
-  const entries = await ledger.listEntries({ month, kind, limit: 200 });
+  const [entries, monthsRes] = await Promise.all([
+    ledger.listEntries({ month, kind, limit: 200 }),
+    db.query(`select distinct to_char(entry_date,'YYYY-MM') as m from live_entries order by m desc limit 24`),
+  ]);
   const totals = entries.reduce((acc, e) => {
     if (e.tone === 'in') acc.in += e.amount; else acc.out += e.amount;
     return acc;
   }, { in: 0, out: 0 });
-  res.render('entries', { title: 'الحركات', entries, month, kind, totals, deleted: req.query.deleted === '1' });
+  const months = monthsRes.rows.map((r) => r.m);
+  if (month && !months.includes(month)) months.unshift(month);
+  res.render('entries', { title: 'الحركات', entries, month, kind, totals, months, deleted: req.query.deleted === '1' });
 });
 
 router.get('/entries/new', requireLogin, async (req, res) => {

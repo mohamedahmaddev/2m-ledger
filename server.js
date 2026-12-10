@@ -36,7 +36,10 @@ if (renderer.hasCompiled) {
 }
 app.use(express.urlencoded({ extended: true, limit: '200kb' }));
 app.use(express.json({ limit: '200kb' }));
-app.use(BASE || '/', express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+app.use(BASE || '/', express.static(path.join(__dirname, 'public'), {
+  maxAge: 0,
+  setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache'),
+}));
 app.use(cookieSession({
   name: 'ledger',
   keys: [process.env.SESSION_SECRET || 'dev-only-secret-change-me'],

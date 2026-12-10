@@ -13,3 +13,8 @@
   from = "/*"
   to = "/.netlify/functions/app"
   status = 200
+
+[[headers]]
+  for = "/*.css"
+  [headers.values]
+    Cache-Control = "no-cache"
