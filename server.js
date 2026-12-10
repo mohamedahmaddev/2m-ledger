@@ -60,7 +60,8 @@ app.use((req, res, next) => {
   res.locals.today = fmt.today();
   res.locals.thisMonth = fmt.thisMonth();
   res.locals.base = BASE;
-  res.locals.path = req.path;
+  // strip the mount prefix so views can compare against app paths like '/azaz'
+  res.locals.path = BASE && req.path.indexOf(BASE) === 0 ? (req.path.slice(BASE.length) || '/') : req.path;
   next();
 });
 
