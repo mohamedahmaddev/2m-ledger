@@ -1,0 +1,96 @@
+<%- include('partials/head') %>
+<%- include('partials/top') %>
+<main class="wrap">
+  <div class="page-head">
+    <h1 class="h1">حركة جديدة</h1>
+    <a class="link" href="/entries">رجوع</a>
+  </div>
+
+  <% if (error) { %><div class="alert"><%= error %></div><% } %>
+
+  <form method="post" action="/entries" class="card form" id="entryForm">
+    <div class="field">
+      <span class="field-label">النوع</span>
+      <div class="chips pick">
+        <% ['sale','collection','purchase','expense','deposit','withdrawal'].forEach(function (k) { %>
+        <label class="chip <%= values.kind === k ? 'on' : '' %>">
+          <input type="radio" name="kind" value="<%= k %>" <%= values.kind === k ? 'checked' : '' %>>
+          <%= KINDS[k].label %>
+        </label>
+        <% }) %>
+      </div>
+    </div>
+
+    <label class="field">
+      <span class="field-label">المبلغ (جنيه)</span>
+      <input class="amount-input" name="amount" inputmode="decimal" placeholder="0" autocomplete="off" required value="<%= values.amount || '' %>">
+    </label>
+
+    <label class="field">
+      <span class="field-label">التاريخ</span>
+      <input type="date" name="entry_date" value="<%= values.entry_date %>" required>
+    </label>
+
+    <div class="field" data-when="sale collection">
+      <span class="field-label">العميل</span>
+      <input name="customer_name" list="customerList" placeholder="اسم العميل" value="<%= values.customer_name || '' %>" autocomplete="off">
+      <datalist id="customerList">
+        <% customers.forEach(function (c) { %><option value="<%= c.name %>"><% }) %>
+      </datalist>
+    </div>
+
+    <label class="check" data-when="sale">
+      <input type="checkbox" name="paid" <%= values.paid ? 'checked' : '' %>>
+      <span>اتدفع خلاص (لو مش متعلم، يتحسب آجل على العميل)</span>
+    </label>
+
+    <div class="field" data-when="purchase expense">
+      <span class="field-label">دفعها مين؟</span>
+      <select name="partner_id">
+        <option value="">من فلوس الصندوق</option>
+        <% partners.forEach(function (p) { %>
+        <option value="<%= p.id %>" <%= String(values.partner_id) === String(p.id) ? 'selected' : '' %>><%= p.name %> (من جيبه)</option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="field" data-when="deposit withdrawal">
+      <span class="field-label">الشريك</span>
+      <select name="partner_id">
+        <% partners.forEach(function (p) { %>
+        <option value="<%= p.id %>" <%= String(values.partner_id) === String(p.id) ? 'selected' : '' %>><%= p.name %></option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="field" data-when="purchase expense">
+      <span class="field-label">التصنيف</span>
+      <select name="category">
+        <% ['شنط','أزايز وعبوات','فواحات','خامات','شحن','أخرى'].forEach(function (c) { %>
+        <option value="<%= c %>" <%= values.category === c ? 'selected' : '' %>><%= c %></option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="field">
+      <span class="field-label">طريقة الدفع</span>
+      <div class="chips pick">
+        <% Object.keys(METHODS).forEach(function (m) { %>
+        <label class="chip <%= values.method === m ? 'on' : '' %>">
+          <input type="radio" name="method" value="<%= m %>" <%= values.method === m ? 'checked' : '' %>>
+          <%= METHODS[m] %>
+        </label>
+        <% }) %>
+      </div>
+    </div>
+
+    <label class="field">
+      <span class="field-label">ملاحظات</span>
+      <input name="note" placeholder="مثال: برفان بلو دي شانل" value="<%= values.note || '' %>">
+    </label>
+
+    <button class="btn primary wide" type="submit">سجّل الحركة</button>
+  </form>
+</main>
+<%- include('partials/nav') %>
+<%- include('partials/foot') %>

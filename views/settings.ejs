@@ -1,0 +1,75 @@
+<%- include('partials/head') %>
+<%- include('partials/top') %>
+<main class="wrap">
+  <div class="page-head"><h1 class="h1">الإعدادات</h1></div>
+  <% if (message === 'password') { %><div class="toast">كلمة السر اتغيرت ✓</div><% } %>
+  <% if (message === 'user') { %><div class="toast">تم تحديث المستخدمين ✓</div><% } %>
+
+  <section class="card">
+    <div class="card-head"><h2>المستخدمين</h2></div>
+    <ul class="people">
+      <% users.forEach(function (u) { %>
+      <li>
+        <span class="avatar"><%= u.name.trim().charAt(0) %></span>
+        <span class="grow"><b><%= u.name %></b><small><%= u.username %> · <%= u.role === 'owner' ? 'صاحب الحساب' : 'شريك' %><%= u.active ? '' : ' · مفيش دخول' %></small></span>
+      </li>
+      <% }) %>
+    </ul>
+  </section>
+
+  <% if (user.role === 'owner') { %>
+  <section class="card form">
+    <div class="card-head"><h2>إضافة شريك (ابن عمك)</h2></div>
+    <p class="muted">اعمله اسم دخول وكلمة سر، وابعتله اللينك. هو هيشوف نفس الأرقام.</p>
+    <form method="post" action="/settings/users" class="form">
+      <div class="grid2">
+        <label class="field"><span class="field-label">الاسم</span><input name="name" required></label>
+        <label class="field"><span class="field-label">اسم الدخول</span><input name="username" required autocapitalize="none"></label>
+      </div>
+      <label class="field"><span class="field-label">كلمة السر (6 حروف على الأقل)</span><input name="password" type="text" required></label>
+      <button class="btn primary wide" type="submit">أضف المستخدم</button>
+    </form>
+  </section>
+
+  <section class="card form">
+    <div class="card-head"><h2>تغيير اسم أو كلمة سر مستخدم</h2></div>
+    <form method="post" action="/settings/users/0/rename" id="renameForm" class="form">
+      <label class="field"><span class="field-label">المستخدم</span>
+        <select name="userId" onchange="document.getElementById('renameForm').action='/settings/users/'+this.value+'/rename'">
+          <% users.forEach(function (u) { %><option value="<%= u.id %>"><%= u.name %></option><% }) %>
+        </select>
+      </label>
+      <label class="field"><span class="field-label">الاسم الجديد</span><input name="name" required></label>
+      <button class="btn wide" type="submit">حفظ الاسم</button>
+    </form>
+    <form method="post" action="/settings/users/0/password" id="passForm" class="form">
+      <label class="field"><span class="field-label">كلمة سر جديدة للمستخدم</span>
+        <select name="userId" onchange="document.getElementById('passForm').action='/settings/users/'+this.value+'/password'">
+          <% users.forEach(function (u) { %><option value="<%= u.id %>"><%= u.name %></option><% }) %>
+        </select>
+      </label>
+      <label class="field"><span class="field-label">كلمة السر الجديدة</span><input name="password" type="text" required></label>
+      <button class="btn wide" type="submit">حفظ كلمة السر</button>
+    </form>
+  </section>
+  <% } %>
+
+  <section class="card form">
+    <div class="card-head"><h2>كلمة السر بتاعتك</h2></div>
+    <form method="post" action="/settings/password" class="form">
+      <label class="field"><span class="field-label">كلمة السر الحالية</span><input name="current" type="password" required></label>
+      <label class="field"><span class="field-label">الجديدة</span><input name="next" type="password" required></label>
+      <button class="btn wide" type="submit">تغيير</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>ربط مع إنستنكت</h2></div>
+    <p class="muted">
+      <%= apiOn ? 'الربط شغال: إنستنكت يقدر يسجّل أي بيعة أو حركة على طول لما تبعتله.' : 'الربط مقفول دلوقتي.' %>
+    </p>
+    <p class="muted">المبيعات اللي بتبعتها على واتساب بتتسجل هنا على طول.</p>
+  </section>
+</main>
+<%- include('partials/nav') %>
+<%- include('partials/foot') %>

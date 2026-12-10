@@ -1,0 +1,12 @@
+<header class="topbar">
+  <a class="brand" href="/">
+    <span class="brand-mark">2M</span>
+    <span class="brand-text">دفتر الحساب<small>مشتريات ومبيعات</small></span>
+  </a>
+  <div class="topbar-side">
+    <button class="icon-btn" id="themeBtn" type="button" aria-label="تبديل الوضع">◐</button>
+    <% if (user) { %>
+      <form method="post" action="/logout"><button class="link-btn" type="submit"><%= user.name %></button></form>
+    <% } %>
+  </div>
+</header>

@@ -1,0 +1,52 @@
+<%- include('partials/head') %>
+<%- include('partials/top') %>
+<main class="wrap">
+  <div class="page-head">
+    <h1 class="h1">التقارير</h1>
+    <a class="link" href="/reports.csv?month=<%= month %>">تنزيل CSV</a>
+  </div>
+
+  <form class="inline-filter" method="get" action="/reports">
+    <select name="month" onchange="this.form.submit()">
+      <% months.forEach(function (m) { %><option value="<%= m %>" <%= m === month ? 'selected' : '' %>><%= arMonth(m) %></option><% }) %>
+    </select>
+  </form>
+
+  <div class="grid2">
+    <div class="card stat"><span class="label">مبيعات</span><strong class="in"><%= egp(summary.sales_total) %></strong></div>
+    <div class="card stat"><span class="label">تحصيلات</span><strong class="in"><%= egp(summary.collections_total) %></strong></div>
+    <div class="card stat"><span class="label">مشتريات ومصاريف</span><strong class="out"><%= egp(summary.spend_total) %></strong></div>
+    <div class="card stat"><span class="label">صافي الشهر</span><strong class="<%= summary.net >= 0 ? 'in' : 'out' %>"><%= egp(summary.net) %></strong></div>
+  </div>
+
+  <section class="card">
+    <div class="card-head"><h2>المشتريات والمصاريف بالتصنيف</h2></div>
+    <% if (!categories.length) { %><p class="empty">مفيش مشتريات الشهر ده.</p><% } else { %>
+    <ul class="kv">
+      <% categories.forEach(function (c) { %>
+      <li><span><%= c.category %> <small class="muted">(<%= c.n %>)</small></span><b><%= egp(c.total) %></b></li>
+      <% }) %>
+    </ul>
+    <% } %>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>حركة الفلوس حسب الطريقة</h2></div>
+    <ul class="kv">
+      <% methods.forEach(function (m) { %>
+      <li><span><%= METHODS[m.method] || m.method %></span><b class="<%= m.net >= 0 ? 'in' : 'out' %>"><%= egp(m.net) %></b></li>
+      <% }) %>
+    </ul>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>حساب الشركاء</h2></div>
+    <ul class="kv">
+      <% partners.forEach(function (p) { %>
+      <li><span><%= p.name %></span><b class="<%= p.balance >= 0 ? 'in' : 'out' %>"><%= egp(p.balance) %></b></li>
+      <% }) %>
+    </ul>
+  </section>
+</main>
+<%- include('partials/nav') %>
+<%- include('partials/foot') %>

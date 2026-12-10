@@ -1,0 +1,233 @@
+'use strict';
+const express = require('express');
+const db = require('../db');
+const ledger = require('../ledger');
+const { hash, check, requireLogin, findUser } = require('../auth');
+const fmt = require('../format');
+
+const router = express.Router();
+
+function currentUser(req) {
+  return (req.session && req.session.user) || null;
+}
+
+// ---------- auth ----------
+router.get('/login', (req, res) => {
+  if (currentUser(req)) return res.redirect('/');
+  res.render('login', { title: 'دخول', error: null, username: '' });
+});
+
+router.post('/login', async (req, res) => {
+  const username = String(req.body.username || '').trim();
+  const password = String(req.body.password || '');
+  const user = await findUser(username);
+  if (!user || !check(password, user.password_hash)) {
+    return res.status(401).render('login', { title: 'دخول', error: 'الاسم أو كلمة السر مش صح', username });
+  }
+  req.session.userId = user.id;
+  req.session.user = { id: user.id, name: user.name, username: user.username, role: user.role };
+  res.redirect('/');
+});
+
+router.post('/logout', (req, res) => {
+  req.session = null;
+  res.redirect('/login');
+});
+
+// ---------- dashboard ----------
+router.get('/', requireLogin, async (req, res) => {
+  const [summary, month, partners, recent, customers] = await Promise.all([
+    ledger.summary(), ledger.monthSummary(fmt.thisMonth()), ledger.partners(), ledger.recentEntries(8), ledger.customers(),
+  ]);
+  const debtors = customers.filter((c) => c.balance > 0).slice(0, 5);
+  res.render('dashboard', { title: 'الرئيسية', summary, month, partners, recent, debtors, saved: req.query.saved === '1' });
+});
+
+// ---------- entries ----------
+router.get('/entries', requireLogin, async (req, res) => {
+  const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : '';
+  const kind = req.query.kind && fmt.KINDS[req.query.kind] ? req.query.kind : '';
+  const entries = await ledger.listEntries({ month, kind, limit: 200 });
+  const totals = entries.reduce((acc, e) => {
+    if (e.tone === 'in') acc.in += e.amount; else acc.out += e.amount;
+    return acc;
+  }, { in: 0, out: 0 });
+  res.render('entries', { title: 'الحركات', entries, month, kind, totals });
+});
+
+router.get('/entries/new', requireLogin, async (req, res) => {
+  const partners = await ledger.partners();
+  const customers = await ledger.customers();
+  res.render('entry_form', {
+    title: 'حركة جديدة',
+    partners,
+    customers,
+    error: null,
+    values: { entry_date: fmt.today(), kind: req.query.kind || 'sale', method: 'cash', paid: true },
+  });
+});
+
+router.post('/entries', requireLogin, async (req, res) => {
+  const b = req.body || {};
+  const amount = fmt.parseAmount(b.amount);
+  const values = {
+    entry_date: b.entry_date || fmt.today(),
+    kind: b.kind || 'sale',
+    method: b.method || 'cash',
+    customer_name: b.customer_name || '',
+    partner_id: b.partner_id || '',
+    category: b.category || '',
+    note: b.note || '',
+    paid: b.paid === 'on' || b.paid === 'true',
+  };
+  try {
+    await ledger.addEntry({
+      entry_date: values.entry_date,
+      kind: values.kind,
+      amount,
+      method: values.method,
+      customer_name: values.customer_name,
+      partner_id: values.partner_id ? Number(values.partner_id) : null,
+      paid: values.paid,
+      note: values.note,
+      category: values.category,
+      source: 'app',
+    }, currentUser(req));
+    res.redirect('/?saved=1');
+  } catch (e) {
+    const [partners, customers] = await Promise.all([ledger.partners(), ledger.customers()]);
+    res.status(400).render('entry_form', { title: 'حركة جديدة', partners, customers, error: String(e.message || e), values });
+  }
+});
+
+router.post('/entries/:id/delete', requireLogin, async (req, res) => {
+  await ledger.deleteEntry(Number(req.params.id));
+  res.redirect(req.get('referer') || '/entries');
+});
+
+// ---------- customers ----------
+router.get('/customers', requireLogin, async (req, res) => {
+  const customers = await ledger.customers();
+  const owed = customers.reduce((a, c) => a + Math.max(0, c.balance), 0);
+  res.render('customers', { title: 'العملاء', customers, owed });
+});
+
+router.get('/customers/:id', requireLogin, async (req, res) => {
+  const id = Number(req.params.id);
+  const r = await db.query('select * from customers where id = $1', [id]);
+  const customer = r.rows[0];
+  if (!customer) return res.status(404).render('error', { title: 'مش موجود', message: 'العميل ده مش موجود.' });
+  const entries = await ledger.listEntries({ customerId: id, limit: 100 });
+  const balance = entries.reduce((a, e) => a + (e.kind === 'sale' && !e.paid ? e.amount : e.kind === 'collection' ? -e.amount : 0), 0);
+  res.render('customer', { title: customer.name, customer, entries, balance });
+});
+
+router.post('/customers/:id/collect', requireLogin, async (req, res) => {
+  const id = Number(req.params.id);
+  const amount = fmt.parseAmount(req.body.amount);
+  try {
+    await ledger.addEntry({
+      entry_date: req.body.entry_date || fmt.today(),
+      kind: 'collection',
+      amount,
+      method: req.body.method || 'cash',
+      customer_id: id,
+      note: req.body.note || 'تحصيل من العميل',
+      source: 'app',
+    }, currentUser(req));
+    res.redirect(`/customers/${id}`);
+  } catch (e) {
+    res.status(400).render('error', { title: 'مشكلة', message: String(e.message || e) });
+  }
+});
+
+// ---------- partners ----------
+router.get('/partners', requireLogin, async (req, res) => {
+  const partners = await ledger.partners();
+  const r = await db.query(`
+    select e.*, u.name as partner_name, c.name as customer_name
+    from entries e left join users u on u.id = e.partner_id left join customers c on c.id = e.customer_id
+    where e.partner_id is not null or e.kind in ('opening','deposit','withdrawal')
+    order by e.entry_date desc, e.id desc limit 60`);
+  res.render('partners', { title: 'الشركاء', partners, entries: r.rows.map((e) => ({ ...e, amount: Number(e.amount), entry_date: fmt.isoDate(e.entry_date), kindLabel: (fmt.KINDS[e.kind] || {}).label || e.kind, tone: (fmt.KINDS[e.kind] || {}).tone || 'in' })) });
+});
+
+// ---------- reports ----------
+router.get('/reports', requireLogin, async (req, res) => {
+  const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : fmt.thisMonth();
+  const [summary, partners, categories, methods] = await Promise.all([
+    ledger.monthSummary(month), ledger.partners(), ledger.byCategory(month), ledger.byMethod(month),
+  ]);
+  const months = await db.query(`select distinct to_char(entry_date,'YYYY-MM') as m from entries order by m desc limit 24`);
+  res.render('reports', { title: 'التقارير', month, summary, partners, categories, methods, months: months.rows.map((x) => x.m) });
+});
+
+router.get('/reports.csv', requireLogin, async (req, res) => {
+  const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : fmt.thisMonth();
+  const rows = await ledger.listEntries({ month, limit: 5000 });
+  const header = ['التاريخ', 'النوع', 'المبلغ', 'الطريقة', 'العميل', 'الشريك', 'مدفوع', 'التصنيف', 'ملاحظات'];
+  const lines = [header.join(',')];
+  for (const e of rows) {
+    const cells = [fmt.isoDate(e.entry_date), e.kindLabel, e.amount, fmt.METHODS[e.method] || e.method, e.customer_name || '', e.partner_name || '', e.paid ? 'نعم' : 'لا', e.category || '', (e.note || '').replace(/[\r\n]+/g, ' ')];
+    lines.push(cells.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','));
+  }
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="2m-ledger-${month}.csv"`);
+  res.send('\uFEFF' + lines.join('\n'));
+});
+
+// ---------- settings ----------
+router.get('/settings', requireLogin, async (req, res) => {
+  const users = await db.query('select id, username, name, role, active from users order by id');
+  res.render('settings', { title: 'الإعدادات', users: users.rows, message: req.query.ok || null, apiOn: Boolean(process.env.API_TOKEN) });
+});
+
+router.post('/settings/password', requireLogin, async (req, res) => {
+  const u = currentUser(req);
+  const row = await db.query('select * from users where id = $1', [u.id]);
+  const me = row.rows[0];
+  if (!me || !check(String(req.body.current || ''), me.password_hash)) {
+    return res.status(400).render('error', { title: 'مشكلة', message: 'كلمة السر الحالية مش صح.' });
+  }
+  const next = String(req.body.next || '');
+  if (next.length < 6) return res.status(400).render('error', { title: 'مشكلة', message: 'كلمة السر الجديدة قصيرة، خليها 6 حروف على الأقل.' });
+  await db.query('update users set password_hash = $1 where id = $2', [hash(next), me.id]);
+  res.redirect('/settings?ok=password');
+});
+
+router.post('/settings/users', requireLogin, async (req, res) => {
+  const me = currentUser(req);
+  if (me.role !== 'owner') return res.status(403).render('error', { title: 'مش مسموح', message: 'إضافة المستخدمين لصاحب الحساب بس.' });
+  const name = String(req.body.name || '').trim();
+  const username = String(req.body.username || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  if (!name || !username || password.length < 6) {
+    return res.status(400).render('error', { title: 'مشكلة', message: 'اكتب الاسم واسم الدخول وكلمة سر 6 حروف على الأقل.' });
+  }
+  try {
+    await db.query('insert into users (username, name, role, password_hash, active) values ($1,$2,$3,$4,true)',
+      [username, name, req.body.role === 'owner' ? 'owner' : 'partner', hash(password)]);
+  } catch (e) {
+    return res.status(400).render('error', { title: 'مشكلة', message: 'اسم الدخول ده مستخدم قبل كده.' });
+  }
+  res.redirect('/settings?ok=user');
+});
+
+router.post('/settings/users/:id/password', requireLogin, async (req, res) => {
+  const me = currentUser(req);
+  if (me.role !== 'owner') return res.status(403).render('error', { title: 'مش مسموح', message: 'تغيير كلمة سر حد تاني لصاحب الحساب بس.' });
+  const next = String(req.body.password || '');
+  if (next.length < 6) return res.status(400).render('error', { title: 'مشكلة', message: 'كلمة السر قصيرة.' });
+  await db.query('update users set password_hash = $1, active = true where id = $2', [hash(next), Number(req.params.id)]);
+  res.redirect('/settings?ok=user');
+});
+
+router.post('/settings/users/:id/rename', requireLogin, async (req, res) => {
+  const me = currentUser(req);
+  if (me.role !== 'owner') return res.status(403).render('error', { title: 'مش مسموح', message: 'لصاحب الحساب بس.' });
+  const name = String(req.body.name || '').trim();
+  if (name) await db.query('update users set name = $1 where id = $2', [name, Number(req.params.id)]);
+  res.redirect('/settings?ok=user');
+});
+
+module.exports = router;

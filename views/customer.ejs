@@ -1,0 +1,46 @@
+<%- include('partials/head') %>
+<%- include('partials/top') %>
+<main class="wrap">
+  <div class="page-head">
+    <h1 class="h1"><%= customer.name %></h1>
+    <a class="link" href="/customers">رجوع</a>
+  </div>
+
+  <div class="card stat">
+    <span class="label"><%= balance > 0 ? 'مستحق عليه' : balance < 0 ? 'دفع زيادة' : 'حسابه مسدد' %></span>
+    <strong class="<%= balance > 0 ? 'out' : 'in' %>"><%= egp(Math.abs(balance)) %></strong>
+    <% if (customer.phone) { %><small><%= customer.phone %></small><% } %>
+  </div>
+
+  <% if (balance > 0) { %>
+  <form method="post" action="/customers/<%= customer.id %>/collect" class="card form">
+    <div class="card-head"><h2>تحصيل دفعة</h2></div>
+    <div class="grid2">
+      <label class="field"><span class="field-label">المبلغ</span><input name="amount" inputmode="decimal" placeholder="0" required></label>
+      <label class="field"><span class="field-label">التاريخ</span><input type="date" name="entry_date" value="<%= today %>" required></label>
+    </div>
+    <div class="field">
+      <span class="field-label">طريقة الدفع</span>
+      <select name="method">
+        <% Object.keys(METHODS).forEach(function (m) { %><option value="<%= m %>"><%= METHODS[m] %></option><% }) %>
+      </select>
+    </div>
+    <button class="btn primary wide" type="submit">سجّل التحصيل</button>
+  </form>
+  <% } %>
+
+  <section class="card">
+    <div class="card-head"><h2>الحركات</h2></div>
+    <ul class="rows">
+      <% entries.forEach(function (e) { %>
+      <li>
+        <span class="kind <%= e.tone %>"><%= e.kindLabel %></span>
+        <span class="grow"><b><%= e.note || e.kindLabel %></b><small><%= arDate(e.entry_date) %><%= e.kind === 'sale' && !e.paid ? ' · آجل' : '' %></small></span>
+        <strong class="<%= e.tone %>"><bdi dir="ltr"><%= (e.tone === 'in' ? '+' : '−') + egp(e.amount) %></bdi></strong>
+      </li>
+      <% }) %>
+    </ul>
+  </section>
+</main>
+<%- include('partials/nav') %>
+<%- include('partials/foot') %>

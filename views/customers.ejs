@@ -1,0 +1,36 @@
+<%- include('partials/head') %>
+<%- include('partials/top') %>
+<main class="wrap">
+  <div class="page-head">
+    <h1 class="h1">العملاء</h1>
+    <a class="link" href="/reports">التقارير</a>
+  </div>
+  <div class="card stat">
+    <span class="label">إجمالي اللي لسه عند العملاء</span>
+    <strong class="out"><%= egp(owed) %></strong>
+  </div>
+  <% if (!customers.length) { %>
+    <div class="card"><p class="empty">لسه مفيش عملاء. أول ما تسجّل بيع باسم عميل هيظهر هنا.</p></div>
+  <% } else { %>
+  <ul class="people card">
+    <% customers.forEach(function (c) { %>
+    <li>
+      <span class="avatar"><%= c.name.trim().charAt(0) %></span>
+      <a class="grow" href="/customers/<%= c.id %>">
+        <b><%= c.name %></b>
+        <small><%= c.sales_count %> عملية · إجمالي <%= egp(c.total_sales) %></small>
+      </a>
+      <% if (c.balance > 0) { %>
+        <strong class="out"><%= egp(c.balance) %></strong>
+      <% } else if (c.balance < 0) { %>
+        <strong class="in">دفع زيادة <%= egp(-c.balance) %></strong>
+      <% } else { %>
+        <strong class="muted">مسدد</strong>
+      <% } %>
+    </li>
+    <% }) %>
+  </ul>
+  <% } %>
+</main>
+<%- include('partials/nav') %>
+<%- include('partials/foot') %>

@@ -1,0 +1,26 @@
+{
+  "name": "2m-ledger",
+  "version": "1.0.0",
+  "private": true,
+  "description": "دفتر 2M — حساب المشتريات والمبيعات",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node seed.js",
+    "test": "node test/smoke.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-session": "^2.1.0",
+    "ejs": "^3.1.10",
+    "express": "^4.19.2",
+    "pg": "^8.12.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.0",
+    "puppeteer-core": "^26.1.0"
+  }
+}

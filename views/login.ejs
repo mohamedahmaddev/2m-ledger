@@ -1,0 +1,19 @@
+<%- include('partials/head') %>
+<main class="login-wrap">
+  <div class="login-card">
+    <div class="brand big-brand"><span class="brand-mark">2M</span></div>
+    <h1>دفتر الحساب</h1>
+    <p class="muted">المشتريات والمبيعات وحساب الشركاء</p>
+    <% if (error) { %><div class="alert"><%= error %></div><% } %>
+    <form method="post" action="/login" class="form">
+      <label>اسم الدخول
+        <input name="username" value="<%= username %>" autocomplete="username" required autocapitalize="none">
+      </label>
+      <label>كلمة السر
+        <input name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <button class="btn primary" type="submit">دخول</button>
+    </form>
+  </div>
+</main>
+<%- include('partials/foot') %>

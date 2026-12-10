@@ -1,0 +1,43 @@
+<%- include('partials/head') %>
+<%- include('partials/top') %>
+<main class="wrap">
+  <div class="page-head">
+    <h1 class="h1">الحركات</h1>
+    <a class="btn primary sm" href="/entries/new">حركة جديدة</a>
+  </div>
+
+  <div class="chips">
+    <a class="chip <%= kind ? '' : 'on' %>" href="/entries<%= month ? '?month=' + month : '' %>">الكل</a>
+    <% Object.keys(KINDS).forEach(function (k) { if (k === 'opening') return; %>
+      <a class="chip <%= kind === k ? 'on' : '' %>" href="/entries?kind=<%= k %><%= month ? '&month=' + month : '' %>"><%= KINDS[k].label %></a>
+    <% }) %>
+  </div>
+
+  <form class="inline-filter" method="get" action="/entries">
+    <% if (kind) { %><input type="hidden" name="kind" value="<%= kind %>"><% } %>
+    <input type="month" name="month" value="<%= month %>" onchange="this.form.submit()">
+    <span class="muted">داخل: <b class="in"><%= egp(totals.in) %></b> · خارج: <b class="out"><%= egp(totals.out) %></b></span>
+  </form>
+
+  <% if (!entries.length) { %>
+    <div class="card"><p class="empty">مفيش حركات بالفلتر ده.</p></div>
+  <% } else { %>
+  <ul class="rows card">
+    <% entries.forEach(function (e) { %>
+    <li>
+      <span class="kind <%= e.tone %>"><%= e.kindLabel %></span>
+      <span class="grow">
+        <b><%= e.customer_name || e.note || e.kindLabel %></b>
+        <small><%= arDate(e.entry_date) %><%= METHODS[e.method] ? ' · ' + METHODS[e.method] : '' %><%= e.category ? ' · ' + e.category : '' %><%= e.partner_name ? ' · ' + e.partner_name : '' %><%= e.kind === 'sale' && !e.paid ? ' · آجل' : '' %></small>
+      </span>
+      <strong class="<%= e.tone %>"><bdi dir="ltr"><%= (e.tone === 'in' ? '+' : '−') + egp(e.amount) %></bdi></strong>
+      <form method="post" action="/entries/<%= e.id %>/delete" onsubmit="return confirm('تحذف الحركة دي؟')">
+        <button class="del" type="submit" aria-label="حذف">×</button>
+      </form>
+    </li>
+    <% }) %>
+  </ul>
+  <% } %>
+</main>
+<%- include('partials/nav') %>
+<%- include('partials/foot') %>
