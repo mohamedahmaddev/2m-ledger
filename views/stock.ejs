@@ -1,0 +1,73 @@
+<%- include('partials/head') %>
+<%- include('partials/top') %>
+<main class="wrap">
+  <div class="page-head">
+    <h1 class="h1">المخزن</h1>
+    <a class="link" href="/stats">الإحصائيات</a>
+  </div>
+
+  <% if (message === 'saved') { %><div class="toast">تم الحفظ ✓</div><% } %>
+  <% if (error) { %><div class="alert"><%= error %></div><% } %>
+
+  <section class="hero">
+    <span class="label">قيمة اللي في المخزن</span>
+    <strong class="hero-num"><%= egp(Math.round(stock.value)) %></strong>
+    <div class="hero-foot">
+      <span><%= stock.n %> صنف</span>
+      <span>إجمالي الكميات <b><%= stock.qty %></b></span>
+    </div>
+  </section>
+
+  <% if (!products.length) { %>
+    <div class="card"><p class="empty">المخزن فاضي. ضيف أول صنف من تحت.</p></div>
+  <% } else { %>
+    <% products.forEach(function (p) { %>
+    <section class="card">
+      <div class="card-head">
+        <h2><%= p.name %></h2>
+        <% if (p.category) { %><span class="pill"><%= p.category %></span><% } %>
+      </div>
+      <ul class="kv">
+        <li><span>فاضل</span><b><%= p.qty %> <%= p.unit %></b></li>
+        <li><span>تكلفة الوحدة</span><b><%= egp(p.unit_cost) %></b></li>
+        <li><span>قيمته</span><b class="in"><%= egp(p.value) %></b></li>
+      </ul>
+      <form method="post" action="/stock/<%= p.id %>/move" class="inline-filter">
+        <input name="qty" inputmode="decimal" placeholder="الكمية" required>
+        <button class="btn sm" type="submit" name="dir" value="in">زود</button>
+        <button class="btn sm" type="submit" name="dir" value="out">خصم</button>
+      </form>
+      <details class="more">
+        <summary>تعديل الاسم أو التكلفة</summary>
+        <form method="post" action="/stock/<%= p.id %>/edit" class="form">
+          <label class="field"><span class="field-label">الاسم</span><input name="name" value="<%= p.name %>"></label>
+          <label class="field"><span class="field-label">تكلفة الوحدة</span><input name="unit_cost" inputmode="decimal" value="<%= p.unit_cost %>"></label>
+          <button class="btn sm" type="submit">حفظ</button>
+        </form>
+      </details>
+    </section>
+    <% }) %>
+  <% } %>
+
+  <section class="card form">
+    <div class="card-head"><h2>صنف جديد</h2></div>
+    <form method="post" action="/stock" class="form">
+      <label class="field"><span class="field-label">اسم الصنف</span><input name="name" required placeholder="مثال: شنط سودا"></label>
+      <div class="grid2">
+        <label class="field"><span class="field-label">التصنيف</span>
+          <select name="category">
+            <% ['شنط','أزايز وعبوات','فواحات','خامات وزيوت','أخرى'].forEach(function (c) { %><option value="<%= c %>"><%= c %></option><% }) %>
+          </select>
+        </label>
+        <label class="field"><span class="field-label">الوحدة</span><input name="unit" value="قطعة" placeholder="قطعة / كيلو / مجموعة"></label>
+      </div>
+      <div class="grid2">
+        <label class="field"><span class="field-label">الكمية</span><input name="qty" inputmode="decimal" placeholder="0"></label>
+        <label class="field"><span class="field-label">تكلفة الوحدة</span><input name="unit_cost" inputmode="decimal" placeholder="0"></label>
+      </div>
+      <button class="btn primary wide" type="submit">أضف الصنف</button>
+    </form>
+  </section>
+</main>
+<%- include('partials/nav') %>
+<%- include('partials/foot') %>

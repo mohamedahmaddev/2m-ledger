@@ -58,10 +58,12 @@ router.get('/entries', requireLogin, async (req, res) => {
 router.get('/entries/new', requireLogin, async (req, res) => {
   const partners = await ledger.partners();
   const customers = await ledger.customers();
+  const products = await ledger.products();
   res.render('entry_form', {
     title: 'حركة جديدة',
     partners,
     customers,
+    products,
     error: null,
     values: { entry_date: fmt.today(), kind: req.query.kind || 'sale', method: 'cash', paid: true },
   });
@@ -91,12 +93,14 @@ router.post('/entries', requireLogin, async (req, res) => {
       paid: values.paid,
       note: values.note,
       category: values.category,
+      product_id: b.product_id ? Number(b.product_id) : null,
+      qty: Number(fmt.parseAmount(b.qty)) || 0,
       source: 'app',
     }, currentUser(req));
     res.redirect('/?saved=1');
   } catch (e) {
-    const [partners, customers] = await Promise.all([ledger.partners(), ledger.customers()]);
-    res.status(400).render('entry_form', { title: 'حركة جديدة', partners, customers, error: String(e.message || e), values });
+    const [partners, customers, products] = await Promise.all([ledger.partners(), ledger.customers(), ledger.products()]);
+    res.status(400).render('entry_form', { title: 'حركة جديدة', partners, customers, products, error: String(e.message || e), values });
   }
 });
 
@@ -153,6 +157,20 @@ router.get('/partners', requireLogin, async (req, res) => {
 });
 
 // ---------- reports ----------
+router.get('/stats', requireLogin, async (req, res) => {
+  const s = await ledger.stats();
+  res.render('stats', {
+    title: 'الإحصائيات',
+    totals: s.totals,
+    partners: s.partners,
+    topItems: s.topItems,
+    stock: s.stock,
+    stockItems: s.products,
+    daily: s.daily,
+    monthly: s.monthly.map((m) => ({ ...m, label: fmt.arMonth(m.month) })),
+  });
+});
+
 router.get('/reports', requireLogin, async (req, res) => {
   const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : fmt.thisMonth();
   const [summary, partners, categories, methods] = await Promise.all([
@@ -177,6 +195,45 @@ router.get('/reports.csv', requireLogin, async (req, res) => {
 });
 
 // ---------- settings ----------
+router.get('/stock', requireLogin, async (req, res) => {
+  const [products, stock] = await Promise.all([ledger.products(), ledger.stockSummary()]);
+  res.render('stock', { title: 'المخزن', products, stock, message: req.query.saved ? 'saved' : null, error: null });
+});
+
+router.post('/stock', requireLogin, async (req, res) => {
+  const b = req.body || {};
+  try {
+    await ledger.addProduct({
+      name: b.name,
+      category: b.category,
+      qty: Number(fmt.parseAmount(b.qty)) || 0,
+      unit: b.unit || 'قطعة',
+      unit_cost: Number(fmt.parseAmount(b.unit_cost)) || 0,
+    });
+    res.redirect('/stock?saved=1');
+  } catch (e) {
+    const [products, stock] = await Promise.all([ledger.products(), ledger.stockSummary()]);
+    res.status(400).render('stock', { title: 'المخزن', products, stock, message: null, error: String(e.message || e) });
+  }
+});
+
+router.post('/stock/:id/move', requireLogin, async (req, res) => {
+  const b = req.body || {};
+  const n = Math.abs(Number(fmt.parseAmount(b.qty)) || 0);
+  const signed = b.dir === 'out' ? -n : n;
+  await ledger.adjustProduct(req.params.id, signed, {});
+  res.redirect('/stock?saved=1');
+});
+
+router.post('/stock/:id/edit', requireLogin, async (req, res) => {
+  const b = req.body || {};
+  await ledger.adjustProduct(req.params.id, 0, {
+    name: b.name,
+    unit_cost: b.unit_cost === '' ? undefined : Number(fmt.parseAmount(b.unit_cost)) || 0,
+  });
+  res.redirect('/stock?saved=1');
+});
+
 router.get('/settings', requireLogin, async (req, res) => {
   const users = await db.query('select id, username, name, role, active from users order by id');
   res.render('settings', { title: 'الإعدادات', users: users.rows, message: req.query.ok || null, apiOn: Boolean(process.env.API_TOKEN) });

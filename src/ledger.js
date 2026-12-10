@@ -20,12 +20,14 @@ async function summary() {
       coalesce(sum(case when kind = 'sale' and not paid then amount else 0 end), 0)
         - coalesce(sum(case when kind = 'collection' then amount else 0 end), 0) as receivables,
       coalesce(sum(case when kind in ('purchase','expense') then amount else 0 end), 0) as spend_total,
+      coalesce(sum(case when kind = 'sale' then coalesce(qty, 0) * coalesce(unit_cost, 0) else 0 end), 0) as cogs,
       coalesce(sum(case when kind = 'collection' then amount else 0 end), 0) as collections_total,
       coalesce(sum(case when kind = 'sale' then amount else 0 end), 0)
         - coalesce(sum(case when kind in ('purchase','expense') then amount else 0 end), 0) as gross_profit
     from entries`);
   const s = r.rows[0] || {};
   for (const k of Object.keys(s)) s[k] = Number(s[k] || 0);
+  s.profit = s.sales_total - s.cogs;
   return s;
 }
 
@@ -141,7 +143,7 @@ async function findOrCreateCustomer(name, phone) {
 }
 
 async function addEntry(input, user) {
-  const { entry_date, kind, amount, method, customer_name, customer_id, partner_id, paid, note, category, source } = input;
+  const { entry_date, kind, amount, method, customer_name, customer_id, partner_id, paid, note, category, source, product_id, qty } = input;
   const amt = Number(amount);
   if (!KINDS[kind]) throw new Error('نوع الحركة مش معروف');
   if (!(amt > 0)) throw new Error('المبلغ لازم يكون أكبر من صفر');
@@ -153,10 +155,23 @@ async function addEntry(input, user) {
   }
   const paidFlag = kind === 'sale' ? !(paid === false || paid === 'false' || paid === '0' || paid === 0) : true;
 
+  const pid = product_id ? Number(product_id) : null;
+  const q = Number(qty) || 0;
+
   const r = await db.query(`
-    insert into entries (entry_date, kind, amount, method, customer_id, partner_id, paid, note, category, source, created_by)
-    values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
-    [date, kind, amt, method || 'cash', cid, partner_id || null, paidFlag, note || null, category || null, source || 'app', user ? user.id : null]);
+    insert into entries (entry_date, kind, amount, method, customer_id, partner_id, paid, note, category, source, created_by, product_id, qty, unit_cost)
+    values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,
+      case when $2 = 'sale' and $12::int is not null then (select unit_cost from products where id = $12::int) else null end)
+    returning id`,
+    [date, kind, amt, method || 'cash', cid, partner_id || null, paidFlag, note || null, category || null, source || 'app', user ? user.id : null, pid, q > 0 ? q : null]);
+
+  if (pid && q > 0) {
+    if (kind === 'sale') {
+      await db.query('update products set qty = greatest(0, qty - $2) where id = $1', [pid, q]);
+    } else if (kind === 'purchase') {
+      await db.query('update products set qty = qty + $2, unit_cost = case when $2 > 0 then round($3::numeric / $2, 2) else unit_cost end where id = $1', [pid, q, amt]);
+    }
+  }
   return r.rows[0].id;
 }
 
@@ -164,4 +179,92 @@ async function deleteEntry(id) {
   await db.query('delete from entries where id = $1', [id]);
 }
 
-module.exports = { summary, monthSummary, partners, customers, recentEntries, listEntries, byCategory, byMethod, addEntry, deleteEntry, findOrCreateCustomer, CASH_EXPR };
+
+async function products() {
+  const r = await db.query(`select id, name, category, qty, unit, unit_cost from products where active order by category nulls last, name`);
+  return r.rows.map((p) => ({
+    ...p,
+    qty: Number(p.qty),
+    unit_cost: Number(p.unit_cost),
+    value: Number(p.qty) * Number(p.unit_cost),
+  }));
+}
+
+async function stockSummary() {
+  const r = await db.query(`
+    select coalesce(sum(qty * unit_cost), 0) as value,
+           coalesce(sum(qty), 0) as qty,
+           count(*)::int as n
+    from products where active`);
+  const row = r.rows[0] || {};
+  return { value: Number(row.value || 0), qty: Number(row.qty || 0), n: Number(row.n || 0) };
+}
+
+async function addProduct(input) {
+  const name = String(input.name || '').trim();
+  if (!name) throw new Error('اسم الصنف مطلوب');
+  const qty = Number(input.qty) || 0;
+  const unitCost = Number(input.unit_cost) || 0;
+  const r = await db.query(
+    `insert into products (name, category, qty, unit, unit_cost) values ($1,$2,$3,$4,$5) returning id`,
+    [name, input.category || null, qty, input.unit || 'قطعة', unitCost]);
+  return r.rows[0].id;
+}
+
+async function adjustProduct(id, delta, fields) {
+  const d = Number(delta) || 0;
+  const sets = ['qty = greatest(0, qty + $2)'];
+  const params = [Number(id), d];
+  if (fields && fields.name) { params.push(String(fields.name).trim()); sets.push(`name = $${params.length}`); }
+  if (fields && fields.unit_cost !== undefined && fields.unit_cost !== '') { params.push(Number(fields.unit_cost) || 0); sets.push(`unit_cost = $${params.length}`); }
+  await db.query(`update products set ${sets.join(', ')} where id = $1`, params);
+}
+
+async function topItems(limit) {
+  const r = await db.query(`
+    select coalesce(nullif(trim(note), ''), 'بيع بدون اسم') as item,
+           sum(amount) as total, count(*) as n
+    from entries where kind = 'sale'
+    group by 1 order by total desc limit $1`, [limit || 6]);
+  const rows = r.rows.map((x) => ({ item: x.item, total: Number(x.total), n: Number(x.n) }));
+  const max = Math.max(1, ...rows.map((x) => x.total));
+  return rows.map((x) => ({ ...x, pct: Math.round((x.total / max) * 100) }));
+}
+
+async function dailySeries(days) {
+  const n = days || 14;
+  const r = await db.query(`
+    select to_char(d.day, 'YYYY-MM-DD') as day,
+      coalesce(sum(case when e.kind = 'sale' then e.amount else 0 end), 0) as sales,
+      coalesce(sum(case when e.kind in ('purchase','expense') then e.amount else 0 end), 0) as spend
+    from generate_series(current_date - ($1::int - 1) * interval '1 day', current_date, interval '1 day') as d(day)
+    left join entries e on e.entry_date = d.day::date
+    group by d.day order by d.day`, [n]);
+  const rows = r.rows.map((x) => ({ day: x.day, sales: Number(x.sales), spend: Number(x.spend) }));
+  const max = Math.max(1, ...rows.map((x) => x.sales));
+  return rows.map((x) => ({ ...x, pct: Math.round((x.sales / max) * 100), label: String(Number(x.day.slice(8, 10))) }));
+}
+
+async function monthlySeries(months) {
+  const n = months || 6;
+  const r = await db.query(`
+    select to_char(entry_date, 'YYYY-MM') as month,
+      coalesce(sum(case when kind = 'sale' then amount else 0 end), 0) as sales,
+      coalesce(sum(case when kind in ('purchase','expense') then amount else 0 end), 0) as spend
+    from entries
+    where entry_date >= date_trunc('month', current_date) - ($1::int - 1) * interval '1 month'
+    group by 1 order by 1`, [n]);
+  return r.rows.map((x) => {
+    const sales = Number(x.sales), spend = Number(x.spend);
+    return { month: x.month, sales, spend, profit: sales - spend };
+  });
+}
+
+async function stats() {
+  const [totals, people, items, daily, monthly, stock, items_left] = await Promise.all([
+    summary(), partners(), topItems(6), dailySeries(14), monthlySeries(6), stockSummary(), products(),
+  ]);
+  return { totals, partners: people, topItems: items, daily, monthly, stock, products: items_left };
+}
+
+module.exports = { products, stockSummary, addProduct, adjustProduct, summary, monthSummary, partners, customers, recentEntries, listEntries, byCategory, byMethod, addEntry, deleteEntry, findOrCreateCustomer, CASH_EXPR, topItems, dailySeries, monthlySeries, stats };

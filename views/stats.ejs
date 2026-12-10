@@ -1,0 +1,109 @@
+<%- include('partials/head') %>
+<%- include('partials/top') %>
+<main class="wrap">
+  <div class="page-head">
+    <h1 class="h1">الإحصائيات</h1>
+    <a class="link" href="/reports">التقارير</a>
+  </div>
+
+  <section class="hero">
+    <span class="label">إجمالي المبيعات</span>
+    <strong class="hero-num"><%= egp(totals.sales_total) %></strong>
+    <div class="hero-foot">
+      <span><%= totals.sales_count %> عملية بيع</span>
+      <span>ربح البيع <b class="<%= totals.profit >= 0 ? 'in' : 'out' %>"><%= egp(totals.profit) %></b></span>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <div class="card stat">
+      <span class="label">ربح البيع</span>
+      <strong class="<%= totals.profit >= 0 ? 'in' : 'out' %>"><%= egp(totals.profit) %></strong>
+      <small>مبيعات ناقص تكلفة اللي اتباع</small>
+    </div>
+    <div class="card stat">
+      <span class="label">قيمة المخزن</span>
+      <strong><%= egp(Math.round(stock.value)) %></strong>
+      <small>بضاعة موجودة، مش خسارة</small>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card stat">
+      <span class="label">فلوس خرجت</span>
+      <strong class="out"><%= egp(totals.spend_total) %></strong>
+      <small>مشتريات ومصاريف</small>
+    </div>
+    <div class="card stat">
+      <span class="label">مستحق عند العملاء</span>
+      <strong class="in"><%= egp(Math.max(0, totals.receivables)) %></strong>
+      <small>لسه محدش دفعهم</small>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="card-head"><h2>المبيعات آخر أسبوعين</h2><span class="muted">جنيه</span></div>
+    <div class="chart">
+      <% daily.forEach(function (d) { %>
+      <div class="bar-col" title="<%= d.sales %>">
+        <div class="bar-track"><div class="bar-fill" style="height:<%= Math.max(2, d.pct) %>%"></div></div>
+        <small><%= d.label %></small>
+      </div>
+      <% }) %>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>الأكثر مبيعًا</h2></div>
+    <% if (!topItems.length) { %>
+      <p class="empty">لسه مفيش مبيعات. أول ما تسجّل بيع هيظهر هنا.</p>
+    <% } else { %>
+    <ul class="bars">
+      <% topItems.forEach(function (it) { %>
+      <li>
+        <span class="grow"><b><%= it.item %></b><small class="muted"><%= it.n %> عملية</small></span>
+        <strong><%= egp(it.total) %></strong>
+        <span class="track"><i style="width:<%= Math.max(4, it.pct) %>%"></i></span>
+      </li>
+      <% }) %>
+    </ul>
+    <% } %>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>اللي فاضل في المخزن</h2><a href="/stock" class="link">المخزن</a></div>
+    <% if (!stockItems.length) { %>
+      <p class="empty">المخزن فاضي. ضيف الأصناف من صفحة المخزن.</p>
+    <% } else { %>
+    <ul class="kv">
+      <% stockItems.slice(0, 6).forEach(function (p) { %>
+      <li><span><%= p.name %> <small class="muted">(<%= p.qty %> <%= p.unit %>)</small></span><b><%= egp(p.value) %></b></li>
+      <% }) %>
+    </ul>
+    <% } %>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>فلوس كل واحد في الشغل</h2><a href="/partners" class="link">التفاصيل</a></div>
+    <ul class="people">
+      <% partners.forEach(function (p) { %>
+      <li>
+        <span class="avatar"><%= p.name.trim().charAt(0) %></span>
+        <span class="grow"><b><%= p.name %></b><small><%= p.balance >= 0 ? 'ليه عند الصندوق' : 'عليه للصندوق' %></small></span>
+        <strong class="<%= p.balance >= 0 ? 'in' : 'out' %>"><%= egp(Math.abs(p.balance)) %></strong>
+      </li>
+      <% }) %>
+    </ul>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>الشهور اللي فيها حركة</h2></div>
+    <ul class="kv">
+      <% monthly.forEach(function (m) { %>
+      <li><span><%= m.label %></span><b class="in">بيع <%= egp(m.sales) %></b></li>
+      <% }) %>
+    </ul>
+  </section>
+</main>
+<%- include('partials/nav') %>
+<%- include('partials/foot') %>

@@ -39,6 +39,21 @@
       </datalist>
     </div>
 
+    <div class="field" data-when="sale purchase">
+      <span class="field-label">من المخزن (اختياري)</span>
+      <select name="product_id">
+        <option value="">بدون ربط بالمخزن</option>
+        <% (typeof products !== 'undefined' && products ? products : []).forEach(function (p) { %>
+        <option value="<%= p.id %>"><%= p.name %> (فاضل <%= p.qty %>)</option>
+        <% }) %>
+      </select>
+    </div>
+
+    <label class="field" data-when="sale purchase">
+      <span class="field-label">الكمية من الصنف ده</span>
+      <input name="qty" inputmode="decimal" placeholder="1" value="<%= values.qty || '' %>">
+    </label>
+
     <label class="check" data-when="sale">
       <input type="checkbox" name="paid" <%= values.paid ? 'checked' : '' %>>
       <span>اتدفع خلاص (لو مش متعلم، يتحسب آجل على العميل)</span>

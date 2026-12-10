@@ -8,6 +8,17 @@ create table if not exists users (
   created_at timestamptz not null default now()
 );
 
+create table if not exists products (
+  id serial primary key,
+  name text not null,
+  category text,
+  qty numeric(12,3) not null default 0,
+  unit text not null default 'قطعة',
+  unit_cost numeric(12,2) not null default 0,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists customers (
   id serial primary key,
   name text not null,
@@ -37,3 +48,7 @@ create table if not exists entries (
 create index if not exists entries_date_idx on entries (entry_date desc, id desc);
 create index if not exists entries_customer_idx on entries (customer_id);
 create index if not exists entries_partner_idx on entries (partner_id);
+
+alter table entries add column if not exists product_id int references products(id) on delete set null;
+alter table entries add column if not exists qty numeric(12,3);
+alter table entries add column if not exists unit_cost numeric(12,2);

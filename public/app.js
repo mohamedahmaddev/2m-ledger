@@ -38,3 +38,17 @@
     sync();
   }
 })();
+
+// Netlify injects its free-tier badge as #nl-badge-frame (bottom-right); lift our nav above it.
+(function () {
+  var tries = 0;
+  function check() {
+    if (document.getElementById('nl-badge-frame') || document.getElementById('nl-hud-frame')) {
+      document.body.classList.add('nf-badge');
+    } else if (tries++ < 40) {
+      setTimeout(check, 150);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check);
+  else check();
+})();
