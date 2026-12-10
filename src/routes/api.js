@@ -3,6 +3,7 @@ const express = require('express');
 const ledger = require('../ledger');
 const { requireApiToken } = require('../auth');
 const fmt = require('../format');
+const base = require('../base');
 
 const router = express.Router();
 

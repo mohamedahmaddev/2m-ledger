@@ -3,12 +3,12 @@
 <main class="wrap">
   <div class="page-head">
     <h1 class="h1">حركة جديدة</h1>
-    <a class="link" href="/entries">رجوع</a>
+    <a class="link" href="<%= base %>/entries">رجوع</a>
   </div>
 
   <% if (error) { %><div class="alert"><%= error %></div><% } %>
 
-  <form method="post" action="/entries" class="card form" id="entryForm">
+  <form method="post" action="<%= base %>/entries" class="card form" id="entryForm">
     <div class="field">
       <span class="field-label">النوع</span>
       <div class="chips pick">

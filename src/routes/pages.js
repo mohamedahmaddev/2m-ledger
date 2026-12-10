@@ -4,6 +4,7 @@ const db = require('../db');
 const ledger = require('../ledger');
 const { hash, check, requireLogin, findUser } = require('../auth');
 const fmt = require('../format');
+const base = require('../base');
 
 const router = express.Router();
 
@@ -13,7 +14,7 @@ function currentUser(req) {
 
 // ---------- auth ----------
 router.get('/login', (req, res) => {
-  if (currentUser(req)) return res.redirect('/');
+  if (currentUser(req)) return res.redirect(base + '/');
   res.render('login', { title: 'دخول', error: null, username: '' });
 });
 
@@ -26,12 +27,12 @@ router.post('/login', async (req, res) => {
   }
   req.session.userId = user.id;
   req.session.user = { id: user.id, name: user.name, username: user.username, role: user.role };
-  res.redirect('/');
+  res.redirect(base + '/');
 });
 
 router.post('/logout', (req, res) => {
   req.session = null;
-  res.redirect('/login');
+  res.redirect(base + '/login');
 });
 
 // ---------- dashboard ----------
@@ -97,7 +98,7 @@ router.post('/entries', requireLogin, async (req, res) => {
       qty: Number(fmt.parseAmount(b.qty)) || 0,
       source: 'app',
     }, currentUser(req));
-    res.redirect('/?saved=1');
+    res.redirect(base + '/?saved=1');
   } catch (e) {
     const [partners, customers, products] = await Promise.all([ledger.partners(), ledger.customers(), ledger.products()]);
     res.status(400).render('entry_form', { title: 'حركة جديدة', partners, customers, products, error: String(e.message || e), values });
@@ -210,7 +211,7 @@ router.post('/stock', requireLogin, async (req, res) => {
       unit: b.unit || 'قطعة',
       unit_cost: Number(fmt.parseAmount(b.unit_cost)) || 0,
     });
-    res.redirect('/stock?saved=1');
+    res.redirect(base + '/stock?saved=1');
   } catch (e) {
     const [products, stock] = await Promise.all([ledger.products(), ledger.stockSummary()]);
     res.status(400).render('stock', { title: 'المخزن', products, stock, message: null, error: String(e.message || e) });
@@ -222,7 +223,7 @@ router.post('/stock/:id/move', requireLogin, async (req, res) => {
   const n = Math.abs(Number(fmt.parseAmount(b.qty)) || 0);
   const signed = b.dir === 'out' ? -n : n;
   await ledger.adjustProduct(req.params.id, signed, {});
-  res.redirect('/stock?saved=1');
+  res.redirect(base + '/stock?saved=1');
 });
 
 router.post('/stock/:id/edit', requireLogin, async (req, res) => {
@@ -231,7 +232,7 @@ router.post('/stock/:id/edit', requireLogin, async (req, res) => {
     name: b.name,
     unit_cost: b.unit_cost === '' ? undefined : Number(fmt.parseAmount(b.unit_cost)) || 0,
   });
-  res.redirect('/stock?saved=1');
+  res.redirect(base + '/stock?saved=1');
 });
 
 router.get('/settings', requireLogin, async (req, res) => {
@@ -249,7 +250,7 @@ router.post('/settings/password', requireLogin, async (req, res) => {
   const next = String(req.body.next || '');
   if (next.length < 6) return res.status(400).render('error', { title: 'مشكلة', message: 'كلمة السر الجديدة قصيرة، خليها 6 حروف على الأقل.' });
   await db.query('update users set password_hash = $1 where id = $2', [hash(next), me.id]);
-  res.redirect('/settings?ok=password');
+  res.redirect(base + '/settings?ok=password');
 });
 
 router.post('/settings/users', requireLogin, async (req, res) => {
@@ -267,7 +268,7 @@ router.post('/settings/users', requireLogin, async (req, res) => {
   } catch (e) {
     return res.status(400).render('error', { title: 'مشكلة', message: 'اسم الدخول ده مستخدم قبل كده.' });
   }
-  res.redirect('/settings?ok=user');
+  res.redirect(base + '/settings?ok=user');
 });
 
 router.post('/settings/users/:id/password', requireLogin, async (req, res) => {
@@ -276,7 +277,7 @@ router.post('/settings/users/:id/password', requireLogin, async (req, res) => {
   const next = String(req.body.password || '');
   if (next.length < 6) return res.status(400).render('error', { title: 'مشكلة', message: 'كلمة السر قصيرة.' });
   await db.query('update users set password_hash = $1, active = true where id = $2', [hash(next), Number(req.params.id)]);
-  res.redirect('/settings?ok=user');
+  res.redirect(base + '/settings?ok=user');
 });
 
 router.post('/settings/users/:id/rename', requireLogin, async (req, res) => {
@@ -284,7 +285,7 @@ router.post('/settings/users/:id/rename', requireLogin, async (req, res) => {
   if (me.role !== 'owner') return res.status(403).render('error', { title: 'مش مسموح', message: 'لصاحب الحساب بس.' });
   const name = String(req.body.name || '').trim();
   if (name) await db.query('update users set name = $1 where id = $2', [name, Number(req.params.id)]);
-  res.redirect('/settings?ok=user');
+  res.redirect(base + '/settings?ok=user');
 });
 
 module.exports = router;

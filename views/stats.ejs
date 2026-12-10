@@ -3,7 +3,7 @@
 <main class="wrap">
   <div class="page-head">
     <h1 class="h1">الإحصائيات</h1>
-    <a class="link" href="/reports">التقارير</a>
+    <a class="link" href="<%= base %>/reports">التقارير</a>
   </div>
 
   <section class="hero">
@@ -71,7 +71,7 @@
   </section>
 
   <section class="card">
-    <div class="card-head"><h2>اللي فاضل في المخزن</h2><a href="/stock" class="link">المخزن</a></div>
+    <div class="card-head"><h2>اللي فاضل في المخزن</h2><a href="<%= base %>/stock" class="link">المخزن</a></div>
     <% if (!stockItems.length) { %>
       <p class="empty">المخزن فاضي. ضيف الأصناف من صفحة المخزن.</p>
     <% } else { %>
@@ -84,7 +84,7 @@
   </section>
 
   <section class="card">
-    <div class="card-head"><h2>فلوس كل واحد في الشغل</h2><a href="/partners" class="link">التفاصيل</a></div>
+    <div class="card-head"><h2>فلوس كل واحد في الشغل</h2><a href="<%= base %>/partners" class="link">التفاصيل</a></div>
     <ul class="people">
       <% partners.forEach(function (p) { %>
       <li>

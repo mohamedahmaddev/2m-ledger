@@ -1,4 +1,5 @@
 'use strict';
+const BASE = require('./src/base');
 const path = require('path');
 const express = require('express');
 const cookieSession = require('cookie-session');
@@ -35,7 +36,7 @@ if (renderer.hasCompiled) {
 }
 app.use(express.urlencoded({ extended: true, limit: '200kb' }));
 app.use(express.json({ limit: '200kb' }));
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+app.use(BASE || '/', express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
 app.use(cookieSession({
   name: 'ledger',
   keys: [process.env.SESSION_SECRET || 'dev-only-secret-change-me'],
@@ -55,28 +56,31 @@ app.use((req, res, next) => {
   res.locals.METHODS = fmt.METHODS;
   res.locals.today = fmt.today();
   res.locals.thisMonth = fmt.thisMonth();
+  res.locals.base = BASE;
   res.locals.path = req.path;
   next();
 });
 
-app.get('/healthz', async (req, res) => {
+app.get(BASE + '/healthz', async (req, res) => {
   try { await db.query('select 1'); res.json({ ok: true, driver: db.driver }); }
   catch (e) { res.status(500).json({ ok: false, error: String(e.message || e) }); }
 });
 
-app.use('/api', api);
-app.use('/', sameOrigin, pages);
+app.use(BASE + '/api', api);
+app.use(BASE || '/', sameOrigin, pages);
 
 app.use((req, res) => res.status(404).render('error', { title: 'مش موجود', message: 'الصفحة دي مش موجودة.' }));
 
 const port = process.env.PORT || 3000;
+// alwaysdata (and most Node hosts) need the server on IPv6; plain local runs stay on IPv4.
+const host = process.env.LISTEN_HOST || (process.env.PORT ? '::' : '0.0.0.0');
 
 // One shared init so the serverless handler and a normal process both wait for the schema.
 const ready = db.init().catch((e) => { console.error('db init failed', e.message); throw e; });
 
 async function start() {
   await ready;
-  app.listen(port, () => console.log(`2M ledger on :${port} (${db.driver})`));
+  app.listen(port, host, () => console.log(`2M ledger on ${host}:${port} (${db.driver})`));
 }
 
 if (require.main === module) {

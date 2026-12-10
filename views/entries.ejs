@@ -3,17 +3,17 @@
 <main class="wrap">
   <div class="page-head">
     <h1 class="h1">الحركات</h1>
-    <a class="btn primary sm" href="/entries/new">حركة جديدة</a>
+    <a class="btn primary sm" href="<%= base %>/entries/new">حركة جديدة</a>
   </div>
 
   <div class="chips">
-    <a class="chip <%= kind ? '' : 'on' %>" href="/entries<%= month ? '?month=' + month : '' %>">الكل</a>
+    <a class="chip <%= kind ? '' : 'on' %>" href="<%= base %>/entries<%= month ? '?month=' + month : '' %>">الكل</a>
     <% Object.keys(KINDS).forEach(function (k) { if (k === 'opening') return; %>
-      <a class="chip <%= kind === k ? 'on' : '' %>" href="/entries?kind=<%= k %><%= month ? '&month=' + month : '' %>"><%= KINDS[k].label %></a>
+      <a class="chip <%= kind === k ? 'on' : '' %>" href="<%= base %>/entries?kind=<%= k %><%= month ? '&month=' + month : '' %>"><%= KINDS[k].label %></a>
     <% }) %>
   </div>
 
-  <form class="inline-filter" method="get" action="/entries">
+  <form class="inline-filter" method="get" action="<%= base %>/entries">
     <% if (kind) { %><input type="hidden" name="kind" value="<%= kind %>"><% } %>
     <input type="month" name="month" value="<%= month %>" onchange="this.form.submit()">
     <span class="muted">داخل: <b class="in"><%= egp(totals.in) %></b> · خارج: <b class="out"><%= egp(totals.out) %></b></span>
@@ -31,7 +31,7 @@
         <small><%= arDate(e.entry_date) %><%= METHODS[e.method] ? ' · ' + METHODS[e.method] : '' %><%= e.category ? ' · ' + e.category : '' %><%= e.partner_name ? ' · ' + e.partner_name : '' %><%= e.kind === 'sale' && !e.paid ? ' · آجل' : '' %></small>
       </span>
       <strong class="<%= e.tone %>"><bdi dir="ltr"><%= (e.tone === 'in' ? '+' : '−') + egp(e.amount) %></bdi></strong>
-      <form method="post" action="/entries/<%= e.id %>/delete" onsubmit="return confirm('تحذف الحركة دي؟')">
+      <form method="post" action="<%= base %>/entries/<%= e.id %>/delete" onsubmit="return confirm('تحذف الحركة دي؟')">
         <button class="del" type="submit" aria-label="حذف">×</button>
       </form>
     </li>

@@ -3,7 +3,7 @@
 <main class="wrap">
   <div class="page-head">
     <h1 class="h1"><%= customer.name %></h1>
-    <a class="link" href="/customers">رجوع</a>
+    <a class="link" href="<%= base %>/customers">رجوع</a>
   </div>
 
   <div class="card stat">
@@ -13,7 +13,7 @@
   </div>
 
   <% if (balance > 0) { %>
-  <form method="post" action="/customers/<%= customer.id %>/collect" class="card form">
+  <form method="post" action="<%= base %>/customers/<%= customer.id %>/collect" class="card form">
     <div class="card-head"><h2>تحصيل دفعة</h2></div>
     <div class="grid2">
       <label class="field"><span class="field-label">المبلغ</span><input name="amount" inputmode="decimal" placeholder="0" required></label>

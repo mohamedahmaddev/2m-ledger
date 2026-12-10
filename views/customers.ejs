@@ -3,7 +3,7 @@
 <main class="wrap">
   <div class="page-head">
     <h1 class="h1">العملاء</h1>
-    <a class="link" href="/reports">التقارير</a>
+    <a class="link" href="<%= base %>/reports">التقارير</a>
   </div>
   <div class="card stat">
     <span class="label">إجمالي اللي لسه عند العملاء</span>
@@ -16,7 +16,7 @@
     <% customers.forEach(function (c) { %>
     <li>
       <span class="avatar"><%= c.name.trim().charAt(0) %></span>
-      <a class="grow" href="/customers/<%= c.id %>">
+      <a class="grow" href="<%= base %>/customers/<%= c.id %>">
         <b><%= c.name %></b>
         <small><%= c.sales_count %> عملية · إجمالي <%= egp(c.total_sales) %></small>
       </a>

@@ -5,7 +5,7 @@
     <h1>دفتر الحساب</h1>
     <p class="muted">المشتريات والمبيعات وحساب الشركاء</p>
     <% if (error) { %><div class="alert"><%= error %></div><% } %>
-    <form method="post" action="/login" class="form">
+    <form method="post" action="<%= base %>/login" class="form">
       <label>اسم الدخول
         <input name="username" value="<%= username %>" autocomplete="username" required autocapitalize="none">
       </label>

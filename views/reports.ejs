@@ -3,10 +3,10 @@
 <main class="wrap">
   <div class="page-head">
     <h1 class="h1">التقارير</h1>
-    <a class="link" href="/reports.csv?month=<%= month %>">تنزيل CSV</a>
+    <a class="link" href="<%= base %>/reports.csv?month=<%= month %>">تنزيل CSV</a>
   </div>
 
-  <form class="inline-filter" method="get" action="/reports">
+  <form class="inline-filter" method="get" action="<%= base %>/reports">
     <select name="month" onchange="this.form.submit()">
       <% months.forEach(function (m) { %><option value="<%= m %>" <%= m === month ? 'selected' : '' %>><%= arMonth(m) %></option><% }) %>
     </select>

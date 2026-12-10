@@ -26,7 +26,7 @@
   </div>
 
   <section class="card">
-    <div class="card-head"><h2>حساب الشركاء</h2><a href="/partners" class="link">التفاصيل</a></div>
+    <div class="card-head"><h2>حساب الشركاء</h2><a href="<%= base %>/partners" class="link">التفاصيل</a></div>
     <ul class="people">
       <% partners.forEach(function (p) { %>
       <li>
@@ -40,11 +40,11 @@
 
   <% if (debtors.length) { %>
   <section class="card">
-    <div class="card-head"><h2>مستحق عند عملاء</h2><a href="/customers" class="link">الكل</a></div>
+    <div class="card-head"><h2>مستحق عند عملاء</h2><a href="<%= base %>/customers" class="link">الكل</a></div>
     <ul class="people">
       <% debtors.forEach(function (c) { %>
       <li>
-        <a class="grow" href="/customers/<%= c.id %>"><b><%= c.name %></b><small><%= c.sales_count %> عملية</small></a>
+        <a class="grow" href="<%= base %>/customers/<%= c.id %>"><b><%= c.name %></b><small><%= c.sales_count %> عملية</small></a>
         <strong class="out"><%= egp(c.balance) %></strong>
       </li>
       <% }) %>
@@ -53,7 +53,7 @@
   <% } %>
 
   <section class="card">
-    <div class="card-head"><h2>آخر الحركات</h2><a href="/entries" class="link">الكل</a></div>
+    <div class="card-head"><h2>آخر الحركات</h2><a href="<%= base %>/entries" class="link">الكل</a></div>
     <% if (!recent.length) { %>
       <p class="empty">لسه مفيش حركات. اضغط + وسجّل أول حركة.</p>
     <% } else { %>
