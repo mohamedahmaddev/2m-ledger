@@ -30,6 +30,8 @@ async function seed() {
     partnerId = (rows.rows.find((u) => u.role === 'partner') || {}).id;
   }
 
+  await db.query("update users set pocket_is_loan = true where role in ('owner','partner')");
+
   const existing = await db.query('select count(*)::int as n from entries');
   if (existing.rows[0].n) {
     console.log('entries already present:', existing.rows[0].n, '- seed skipped');

@@ -63,7 +63,7 @@ create table if not exists funding_needs (
 
 -- what a partner paid from his own pocket is a loan the project repays (owner), or a contribution (partner)
 alter table users add column if not exists pocket_is_loan boolean not null default false;
-update users set pocket_is_loan = true where role = 'owner';
+update users set pocket_is_loan = true where role in ('owner','partner');
 
 alter table entries add column if not exists product_id int references products(id) on delete set null;
 alter table entries add column if not exists qty numeric(12,3);
