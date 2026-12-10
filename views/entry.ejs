@@ -1,0 +1,69 @@
+<%- include('partials/head') %>
+<%- include('partials/top') %>
+<main class="wrap">
+  <% if (saved) { %><div class="toast">تم الحفظ ✓</div><% } %>
+  <div class="page-head">
+    <h1 class="h1"><%= entry.kindLabel %></h1>
+    <a class="link" href="<%= base %>/entries">رجوع</a>
+  </div>
+
+  <section class="hero detail-hero">
+    <span class="label"><%= entry.tone === 'in' ? 'داخل للمشروع' : 'خارج من المشروع' %></span>
+    <strong class="amount <%= entry.tone %>"><%= egp(entry.amount) %></strong>
+    <div class="hero-foot" style="justify-content:center">
+      <span><%= arDate(entry.entry_date) %></span>
+      <% if (entry.category) { %><span><%= entry.category %></span><% } %>
+      <% if (entry.kind === 'sale') { %><span><%= entry.paid ? 'اتدفع خلاص' : 'آجل' %></span><% } %>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>التفاصيل</h2></div>
+    <ul class="kv">
+      <li><span>النوع</span><b><%= entry.kindLabel %></b></li>
+      <li><span>التاريخ</span><b><%= arDate(entry.entry_date) %></b></li>
+      <li><span>المبلغ</span><b><%= egp(entry.amount) %></b></li>
+      <li><span>طريقة الدفع</span><b><%= METHODS[entry.method] || entry.method %></b></li>
+      <li><span>دفعها</span><b><%= entry.partner_name ? entry.partner_name + ' (من جيبه)' : 'من فلوس الصندوق' %></b></li>
+      <% if (entry.customer_name) { %><li><span>العميل</span><b><a class="link" href="<%= base %>/customers/<%= entry.customer_id %>"><%= entry.customer_name %></a></b></li><% } %>
+      <% if (entry.category) { %><li><span>التصنيف</span><b><%= entry.category %></b></li><% } %>
+      <% if (entry.kind === 'sale') { %><li><span>الحالة</span><b><%= entry.paid ? 'اتدفع خلاص' : 'آجل على العميل' %></b></li><% } %>
+      <% if (entry.created_at_label) { %><li><span>اتسجلت</span><b><%= entry.created_at_label %></b></li><% } %>
+    </ul>
+    <p class="field-label" style="margin-top:14px">الوصف</p>
+    <p class="note-full"><%= entry.note || 'مفيش وصف.' %></p>
+  </section>
+
+  <section class="card form">
+    <div class="card-head"><h2>تعديل الحركة</h2></div>
+    <form method="post" action="<%= base %>/entries/<%= entry.id %>/edit" class="form">
+      <div class="grid2">
+        <label class="field"><span class="field-label">المبلغ</span><input name="amount" inputmode="decimal" value="<%= entry.amount %>" required></label>
+        <label class="field"><span class="field-label">التاريخ</span><input type="date" name="entry_date" value="<%= entry.entry_date %>" required></label>
+      </div>
+      <div class="grid2">
+        <label class="field"><span class="field-label">طريقة الدفع</span>
+          <select name="method">
+            <% Object.keys(METHODS).forEach(function (m) { %><option value="<%= m %>" <%= entry.method === m ? 'selected' : '' %>><%= METHODS[m] %></option><% }) %>
+          </select>
+        </label>
+        <label class="field"><span class="field-label">التصنيف</span>
+          <select name="category">
+            <option value="">بدون</option>
+            <% ['شنط','أزايز وعبوات','فواحات','خامات','شحن','أخرى'].forEach(function (c) { %><option value="<%= c %>" <%= entry.category === c ? 'selected' : '' %>><%= c %></option><% }) %>
+          </select>
+        </label>
+      </div>
+      <label class="field"><span class="field-label">الوصف</span><input name="note" value="<%= entry.note || '' %>"></label>
+      <% if (entry.kind === 'sale') { %>
+      <label class="check"><input type="checkbox" name="paid" <%= entry.paid ? 'checked' : '' %>><span>اتدفع خلاص (لو مش متعلم، يتحسب آجل على العميل)</span></label>
+      <% } %>
+      <button class="btn primary wide" type="submit">حفظ التعديل</button>
+    </form>
+    <form method="post" action="<%= base %>/entries/<%= entry.id %>/delete" onsubmit="return confirm('تحذف الحركة دي؟ مش هينفع ترجع.')" style="margin-top:12px">
+      <button class="btn wide" type="submit" style="color:#c0392b">حذف الحركة</button>
+    </form>
+  </section>
+</main>
+<%- include('partials/nav') %>
+<%- include('partials/foot') %>

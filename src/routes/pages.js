@@ -54,7 +54,7 @@ router.get('/entries', requireLogin, async (req, res) => {
     if (e.tone === 'in') acc.in += e.amount; else acc.out += e.amount;
     return acc;
   }, { in: 0, out: 0 });
-  res.render('entries', { title: 'الحركات', entries, month, kind, totals });
+  res.render('entries', { title: 'الحركات', entries, month, kind, totals, deleted: req.query.deleted === '1' });
 });
 
 router.get('/entries/new', requireLogin, async (req, res) => {
@@ -106,9 +106,59 @@ router.post('/entries', requireLogin, async (req, res) => {
   }
 });
 
+router.get('/entries/:id', requireLogin, async (req, res) => {
+  const id = Number(req.params.id);
+  const r = await db.query(`
+    select e.*, c.name as customer_name, u.name as partner_name, cu.name as created_by_name
+    from live_entries e
+    left join customers c on c.id = e.customer_id
+    left join users u on u.id = e.partner_id
+    left join users cu on cu.id = e.created_by
+    where e.id = $1`, [id]);
+  const row = r.rows[0];
+  if (!row) return res.status(404).render('error', { title: 'مش موجودة', message: 'الحركة دي مش موجودة.' });
+  const meta = fmt.KINDS[row.kind] || { label: row.kind, tone: 'in' };
+  const entry = {
+    ...row,
+    amount: Number(row.amount),
+    entry_date: fmt.isoDate(row.entry_date),
+    kindLabel: meta.label,
+    tone: meta.tone,
+    created_at_label: row.created_at ? new Date(row.created_at).toISOString().slice(0, 10) : '',
+  };
+  res.render('entry', { title: entry.kindLabel, entry, saved: req.query.saved === '1' });
+});
+
+router.post('/entries/:id/edit', requireLogin, async (req, res) => {
+  const id = Number(req.params.id);
+  try {
+    await ledger.updateEntry(id, {
+      entry_date: req.body.entry_date || null,
+      amount: fmt.parseAmount(req.body.amount),
+      method: req.body.method || null,
+      note: req.body.note || null,
+      category: req.body.category || null,
+      paid: req.body.paid === 'on' ? true : (req.body.paid === 'off' ? false : undefined),
+    });
+    res.redirect(base + '/entries/' + id + '?saved=1');
+  } catch (e) {
+    res.status(400).render('error', { title: 'مشكلة', message: String(e.message || e) });
+  }
+});
+
 router.post('/entries/:id/delete', requireLogin, async (req, res) => {
-  await ledger.deleteEntry(Number(req.params.id));
-  res.redirect(req.get('referer') || '/entries');
+  await ledger.deleteEntry(Number(req.params.id), currentUser(req));
+  res.redirect(base + '/entries?deleted=1');
+});
+
+router.get('/trash', requireLogin, async (req, res) => {
+  const items = await ledger.trash();
+  res.render('trash', { title: 'سلة المهملات', items, saved: req.query.saved === '1' });
+});
+
+router.post('/trash/:id/restore', requireLogin, async (req, res) => {
+  await ledger.restoreEntry(Number(req.params.id));
+  res.redirect(base + '/trash?saved=1');
 });
 
 // ---------- customers ----------
@@ -149,7 +199,7 @@ router.post('/customers/:id/sale', requireLogin, async (req, res) => {
       note: req.body.note || 'بيع آجل',
       source: 'app',
     }, currentUser(req));
-    res.redirect(`/customers/${id}`);
+    res.redirect(base + `/customers/${id}`);
   } catch (e) {
     res.status(400).render('error', { title: 'مشكلة', message: String(e.message || e) });
   }
@@ -168,7 +218,7 @@ router.post('/customers/:id/collect', requireLogin, async (req, res) => {
       note: req.body.note || 'تحصيل من العميل',
       source: 'app',
     }, currentUser(req));
-    res.redirect(`/customers/${id}`);
+    res.redirect(base + `/customers/${id}`);
   } catch (e) {
     res.status(400).render('error', { title: 'مشكلة', message: String(e.message || e) });
   }
@@ -180,7 +230,7 @@ router.get('/partners', requireLogin, async (req, res) => {
   const fund = await ledger.funding();
   const r = await db.query(`
     select e.*, u.name as partner_name, c.name as customer_name
-    from entries e left join users u on u.id = e.partner_id left join customers c on c.id = e.customer_id
+    from live_entries e left join users u on u.id = e.partner_id left join customers c on c.id = e.customer_id
     where e.partner_id is not null or e.kind in ('opening','deposit','withdrawal')
     order by e.entry_date desc, e.id desc limit 60`);
   res.render('partners', { title: 'التمويل والشركاء', saved: req.query.saved === '1', partners, fund, entries: r.rows.map((e) => ({ ...e, amount: Number(e.amount), entry_date: fmt.isoDate(e.entry_date), kindLabel: (fmt.KINDS[e.kind] || {}).label || e.kind, tone: (fmt.KINDS[e.kind] || {}).tone || 'in' })) });
@@ -194,7 +244,7 @@ router.post('/partners/need', requireLogin, async (req, res) => {
       amount: fmt.parseAmount(req.body.amount),
       note: req.body.note || null,
     }, currentUser(req));
-    res.redirect('/partners?saved=1');
+    res.redirect(base + '/partners?saved=1');
   } catch (e) {
     res.status(400).render('error', { title: 'مشكلة', message: String(e.message || e) });
   }
@@ -215,7 +265,7 @@ router.post('/partners/entry', requireLogin, async (req, res) => {
       note: req.body.note || PARTNER_KINDS[kind],
       source: 'app',
     }, currentUser(req));
-    res.redirect('/partners?saved=1');
+    res.redirect(base + '/partners?saved=1');
   } catch (e) {
     res.status(400).render('error', { title: 'مشكلة', message: String(e.message || e) });
   }
@@ -242,7 +292,7 @@ router.get('/reports', requireLogin, async (req, res) => {
   const [summary, partners, categories, methods] = await Promise.all([
     ledger.monthSummary(month), ledger.partners(), ledger.byCategory(month), ledger.byMethod(month),
   ]);
-  const months = await db.query(`select distinct to_char(entry_date,'YYYY-MM') as m from entries order by m desc limit 24`);
+  const months = await db.query(`select distinct to_char(entry_date,'YYYY-MM') as m from live_entries order by m desc limit 24`);
   res.render('reports', { title: 'التقارير', month, summary, partners, categories, methods, months: months.rows.map((x) => x.m) });
 });
 

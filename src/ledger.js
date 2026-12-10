@@ -24,7 +24,7 @@ async function summary() {
       coalesce(sum(case when kind = 'collection' then amount else 0 end), 0) as collections_total,
       coalesce(sum(case when kind = 'sale' then amount else 0 end), 0)
         - coalesce(sum(case when kind in ('purchase','expense') then amount else 0 end), 0) as gross_profit
-    from entries`);
+    from live_entries`);
   const s = r.rows[0] || {};
   for (const k of Object.keys(s)) s[k] = Number(s[k] || 0);
   s.profit = s.sales_total - s.cogs;
@@ -40,7 +40,7 @@ async function monthSummary(month) {
       coalesce(sum(case when kind = 'sale' then amount else 0 end), 0)
         - coalesce(sum(case when kind in ('purchase','expense') then amount else 0 end), 0) as net,
       count(*) as entries_count
-    from entries
+    from live_entries
     where to_char(entry_date, 'YYYY-MM') = $1`, [month]);
   const s = r.rows[0] || {};
   for (const k of Object.keys(s)) s[k] = Number(s[k] || 0);
@@ -55,7 +55,7 @@ async function partners() {
       coalesce(sum(case when e.kind = 'withdrawal' then e.amount else 0 end), 0) as withdrawn,
       coalesce(sum(case when e.kind = 'loan' then e.amount when e.kind = 'loan_repay' then -e.amount else 0 end), 0) as loans_cash
     from users u
-    left join entries e on e.partner_id = u.id
+    left join live_entries e on e.partner_id = u.id
     where u.role in ('owner','partner')
     group by u.id, u.name, u.role, u.username, u.active, u.pocket_is_loan
     order by u.role, u.id`);
@@ -114,7 +114,7 @@ async function customers() {
       coalesce(sum(case when e.kind = 'sale' then e.amount else 0 end), 0) as total_sales,
       count(case when e.kind = 'sale' then 1 end) as sales_count
     from customers c
-    left join entries e on e.customer_id = c.id
+    left join live_entries e on e.customer_id = c.id
     group by c.id, c.name, c.phone, c.note
     order by balance desc, c.name`);
   return r.rows.map((c) => ({ ...c, balance: Number(c.balance), total_sales: Number(c.total_sales), sales_count: Number(c.sales_count) }));
@@ -123,7 +123,7 @@ async function customers() {
 async function recentEntries(limit) {
   const r = await db.query(`
     select e.*, c.name as customer_name, u.name as partner_name
-    from entries e
+    from live_entries e
     left join customers c on c.id = e.customer_id
     left join users u on u.id = e.partner_id
     order by e.entry_date desc, e.id desc
@@ -145,7 +145,7 @@ async function listEntries({ month, kind, customerId, limit }) {
   params.push(limit || 200);
   const r = await db.query(`
     select e.*, c.name as customer_name, u.name as partner_name
-    from entries e
+    from live_entries e
     left join customers c on c.id = e.customer_id
     left join users u on u.id = e.partner_id
     ${where.length ? 'where ' + where.join(' and ') : ''}
@@ -158,7 +158,7 @@ async function byCategory(month) {
   const r = await db.query(`
     select coalesce(nullif(trim(category), ''), 'غير محدد') as category,
            sum(amount) as total, count(*) as n
-    from entries
+    from live_entries
     where kind in ('purchase','expense') and to_char(entry_date, 'YYYY-MM') = $1
     group by 1 order by total desc`, [month]);
   return r.rows.map((x) => ({ ...x, total: Number(x.total), n: Number(x.n) }));
@@ -167,7 +167,7 @@ async function byCategory(month) {
 async function byMethod(month) {
   const r = await db.query(`
     select method, sum(${CASH_EXPR}) as net
-    from entries
+    from live_entries
     where to_char(entry_date, 'YYYY-MM') = $1
     group by method order by net desc`, [month]);
   return r.rows.map((x) => ({ ...x, net: Number(x.net) }));
@@ -215,8 +215,9 @@ async function addEntry(input, user) {
   return r.rows[0].id;
 }
 
-async function deleteEntry(id) {
-  await db.query('delete from entries where id = $1', [id]);
+async function deleteEntry(id, user) {
+  await db.query('update entries set deleted_at = now(), deleted_by = $2 where id = $1 and deleted_at is null',
+    [id, user ? user.id : null]);
 }
 
 
@@ -264,7 +265,7 @@ async function topItems(limit) {
   const r = await db.query(`
     select coalesce(nullif(trim(note), ''), 'بيع بدون اسم') as item,
            sum(amount) as total, count(*) as n
-    from entries where kind = 'sale'
+    from live_entries where kind = 'sale'
     group by 1 order by total desc limit $1`, [limit || 6]);
   const rows = r.rows.map((x) => ({ item: x.item, total: Number(x.total), n: Number(x.n) }));
   const max = Math.max(1, ...rows.map((x) => x.total));
@@ -278,7 +279,7 @@ async function dailySeries(days) {
       coalesce(sum(case when e.kind = 'sale' then e.amount else 0 end), 0) as sales,
       coalesce(sum(case when e.kind in ('purchase','expense') then e.amount else 0 end), 0) as spend
     from generate_series(current_date - ($1::int - 1) * interval '1 day', current_date, interval '1 day') as d(day)
-    left join entries e on e.entry_date = d.day::date
+    left join live_entries e on e.entry_date = d.day::date
     group by d.day order by d.day`, [n]);
   const rows = r.rows.map((x) => ({ day: x.day, sales: Number(x.sales), spend: Number(x.spend) }));
   const max = Math.max(1, ...rows.map((x) => x.sales));
@@ -291,7 +292,7 @@ async function monthlySeries(months) {
     select to_char(entry_date, 'YYYY-MM') as month,
       coalesce(sum(case when kind = 'sale' then amount else 0 end), 0) as sales,
       coalesce(sum(case when kind in ('purchase','expense') then amount else 0 end), 0) as spend
-    from entries
+    from live_entries
     where entry_date >= date_trunc('month', current_date) - ($1::int - 1) * interval '1 month'
     group by 1 order by 1`, [n]);
   return r.rows.map((x) => {
@@ -307,4 +308,39 @@ async function stats() {
   return { totals, partners: people, topItems: items, daily, monthly, stock, products: items_left };
 }
 
-module.exports = { products, stockSummary, addProduct, adjustProduct, summary, monthSummary, partners, funding, addFundingNeed, customers, recentEntries, listEntries, byCategory, byMethod, addEntry, deleteEntry, findOrCreateCustomer, CASH_EXPR, topItems, dailySeries, monthlySeries, stats };
+async function updateEntry(id, input) {
+  const { entry_date, amount, method, note, category, paid } = input;
+  const a = Number(amount);
+  if (!(a >= 0)) throw new Error('المبلغ مش صح');
+  const r = await db.query(
+    `update entries set entry_date = coalesce($2, entry_date), amount = $3, method = coalesce($4, method),
+       note = $5, category = $6, paid = coalesce($7, paid) where id = $1 returning id`,
+    [id, entry_date || null, a, method || null, note || null, category || null, typeof paid === 'boolean' ? paid : null]);
+  if (!r.rows.length) throw new Error('الحركة دي مش موجودة');
+  return r.rows[0].id;
+}
+
+async function restoreEntry(id) {
+  await db.query('update entries set deleted_at = null, deleted_by = null where id = $1', [id]);
+}
+
+async function trash(limit = 100) {
+  const r = await db.query(`
+    select e.*, u.name as deleted_by_name, c.name as customer_name, pu.name as partner_name
+    from entries e
+    left join users u on u.id = e.deleted_by
+    left join customers c on c.id = e.customer_id
+    left join users pu on pu.id = e.partner_id
+    where e.deleted_at is not null
+    order by e.deleted_at desc, e.id desc limit $1`, [limit]);
+  return r.rows.map((e) => ({
+    ...e,
+    amount: Number(e.amount),
+    entry_date: isoDate(e.entry_date),
+    deleted_at_label: e.deleted_at ? new Date(e.deleted_at).toISOString().slice(0, 16).replace('T', ' ') : '',
+    kindLabel: (KINDS[e.kind] || {}).label || e.kind,
+    tone: (KINDS[e.kind] || {}).tone || 'in',
+  }));
+}
+
+module.exports = { updateEntry, restoreEntry, trash, products, stockSummary, addProduct, adjustProduct, summary, monthSummary, partners, funding, addFundingNeed, customers, recentEntries, listEntries, byCategory, byMethod, addEntry, deleteEntry, findOrCreateCustomer, CASH_EXPR, topItems, dailySeries, monthlySeries, stats };

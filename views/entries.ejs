@@ -1,9 +1,13 @@
 <%- include('partials/head') %>
 <%- include('partials/top') %>
 <main class="wrap">
+  <% if (deleted) { %><div class="toast">اتحذفت، وهي في المهملات</div><% } %>
   <div class="page-head">
     <h1 class="h1">الحركات</h1>
-    <a class="btn primary sm" href="<%= base %>/entries/new">حركة جديدة</a>
+    <span style="display:flex;gap:8px">
+      <a class="btn sm" href="<%= base %>/trash">المهملات</a>
+      <a class="btn primary sm" href="<%= base %>/entries/new">حركة جديدة</a>
+    </span>
   </div>
 
   <div class="chips">
@@ -22,15 +26,17 @@
   <% if (!entries.length) { %>
     <div class="card"><p class="empty">مفيش حركات بالفلتر ده.</p></div>
   <% } else { %>
-  <ul class="rows card">
+  <ul class="rows wrap card">
     <% entries.forEach(function (e) { %>
-    <li>
-      <span class="kind <%= e.tone %>"><%= e.kindLabel %></span>
-      <span class="grow">
-        <b><%= e.customer_name || e.note || e.kindLabel %></b>
-        <small><%= arDate(e.entry_date) %><%= METHODS[e.method] ? ' · ' + METHODS[e.method] : '' %><%= e.category ? ' · ' + e.category : '' %><%= e.partner_name ? ' · ' + e.partner_name : '' %><%= e.kind === 'sale' && !e.paid ? ' · آجل' : '' %></small>
-      </span>
-      <strong class="<%= e.tone %>"><bdi dir="ltr"><%= (e.tone === 'in' ? '+' : '−') + egp(e.amount) %></bdi></strong>
+    <li class="tappable">
+      <a class="row-link" href="<%= base %>/entries/<%= e.id %>">
+        <span class="kind <%= e.tone %>"><%= e.kindLabel %></span>
+        <span class="grow">
+          <b><%= e.customer_name || e.note || e.kindLabel %></b>
+          <small><%= arDate(e.entry_date) %><%= METHODS[e.method] ? ' · ' + METHODS[e.method] : '' %><%= e.category ? ' · ' + e.category : '' %><%= e.partner_name ? ' · ' + e.partner_name : '' %><%= e.kind === 'sale' && !e.paid ? ' · آجل' : '' %></small>
+        </span>
+        <strong class="<%= e.tone %>"><bdi dir="ltr"><%= (e.tone === 'in' ? '+' : '−') + egp(e.amount) %></bdi></strong>
+      </a>
       <form method="post" action="<%= base %>/entries/<%= e.id %>/delete" onsubmit="return confirm('تحذف الحركة دي؟')">
         <button class="del" type="submit" aria-label="حذف">×</button>
       </form>

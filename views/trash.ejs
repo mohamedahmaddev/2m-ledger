@@ -1,0 +1,31 @@
+<%- include('partials/head') %>
+<%- include('partials/top') %>
+<main class="wrap">
+  <% if (saved) { %><div class="toast">رجعت مكانها ✓</div><% } %>
+  <div class="page-head">
+    <h1 class="h1">سلة المهملات</h1>
+    <a class="link" href="<%= base %>/entries">الحركات</a>
+  </div>
+
+  <% if (!items.length) { %>
+    <div class="card"><p class="empty">السلة فاضية. أي حركة تتحذف هتقع هنا وتقدر ترجّعها.</p></div>
+  <% } else { %>
+  <p class="muted" style="margin:0 0 10px">الحركات دي مش محسوبة في الأرقام. اضغط استرجاع ترجع زي ما كانت.</p>
+  <ul class="rows wrap card">
+    <% items.forEach(function (e) { %>
+    <li>
+      <span class="kind <%= e.tone %>"><%= e.kindLabel %></span>
+      <span class="grow">
+        <b><%= e.customer_name || e.note || e.kindLabel %></b>
+        <small><%= arDate(e.entry_date) %> · <bdi dir="ltr"><%= egp(e.amount) %></bdi><%= e.deleted_by_name ? ' · حذفها ' + e.deleted_by_name : '' %></small>
+      </span>
+      <form method="post" action="<%= base %>/trash/<%= e.id %>/restore">
+        <button class="btn sm" type="submit">استرجاع</button>
+      </form>
+    </li>
+    <% }) %>
+  </ul>
+  <% } %>
+</main>
+<%- include('partials/nav') %>
+<%- include('partials/foot') %>

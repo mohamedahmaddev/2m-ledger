@@ -61,6 +61,9 @@ create table if not exists funding_needs (
   created_at timestamptz not null default now()
 );
 
+alter table entries add column if not exists deleted_at timestamptz;
+alter table entries add column if not exists deleted_by int references users(id) on delete set null;
+
 -- what a partner paid from his own pocket is a loan the project repays (owner), or a contribution (partner)
 alter table users add column if not exists pocket_is_loan boolean not null default false;
 update users set pocket_is_loan = true where role in ('owner','partner');
@@ -68,3 +71,6 @@ update users set pocket_is_loan = true where role in ('owner','partner');
 alter table entries add column if not exists product_id int references products(id) on delete set null;
 alter table entries add column if not exists qty numeric(12,3);
 alter table entries add column if not exists unit_cost numeric(12,2);
+
+-- everything the app counts reads this view, so a deleted entry stops counting everywhere
+create or replace view live_entries as select * from entries where deleted_at is null;
