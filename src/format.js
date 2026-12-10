@@ -71,10 +71,13 @@ function parseAmount(input) {
 const KINDS = {
   sale: { label: 'بيع', sign: 1, tone: 'in' },
   collection: { label: 'تحصيل من عميل', sign: 1, tone: 'in' },
-  deposit: { label: 'فلوس دخلت من شريك', sign: 1, tone: 'in' },
+  deposit: { label: 'مساهمة شريك', sign: 1, tone: 'in' },
+  contribution: { label: 'تمويل من شريك', sign: 1, tone: 'in' },
+  loan: { label: 'سلفة من شريك', sign: 1, tone: 'in' },
+  loan_repay: { label: 'رد سلفة لشريك', sign: -1, tone: 'out' },
   purchase: { label: 'شراء', sign: -1, tone: 'out' },
   expense: { label: 'مصروف', sign: -1, tone: 'out' },
-  withdrawal: { label: 'سحب شريك', sign: -1, tone: 'out' },
+  withdrawal: { label: 'فلوس خدها شريك', sign: -1, tone: 'out' },
   opening: { label: 'رأس مال افتتاحي', sign: 1, tone: 'in' },
 };
 

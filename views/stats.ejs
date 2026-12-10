@@ -35,9 +35,22 @@
       <small>مشتريات ومصاريف</small>
     </div>
     <div class="card stat">
-      <span class="label">مستحق عند العملاء</span>
+      <span class="label">فلوس عند ناس بره</span>
       <strong class="in"><%= egp(Math.max(0, totals.receivables)) %></strong>
       <small>لسه محدش دفعهم</small>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card stat">
+      <span class="label">فلوس في الصندوق</span>
+      <strong><%= egp(totals.cash) %></strong>
+      <small>الكاش اللي معاكم دلوقتي</small>
+    </div>
+    <div class="card stat">
+      <span class="label">سلف الشركاء</span>
+      <strong class="out"><%= egp(loansTotal) %></strong>
+      <small>المشروع مدين بيها وترجع</small>
     </div>
   </div>
 

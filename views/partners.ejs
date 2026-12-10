@@ -1,28 +1,124 @@
 <%- include('partials/head') %>
 <%- include('partials/top') %>
 <main class="wrap">
+  <% if (saved) { %><div class="toast">تم التسجيل ✓</div><% } %>
   <div class="page-head">
-    <h1 class="h1">الشركاء</h1>
+    <h1 class="h1">التمويل والشركاء</h1>
     <a class="link" href="<%= base %>/settings">الإعدادات</a>
   </div>
 
-  <% partners.forEach(function (p) { %>
+  <section class="hero">
+    <span class="label">احتياج التمويل</span>
+    <strong class="hero-num"><%= egp(fund.totalNeed) %></strong>
+    <% if (fund.totalNeed > 0) { %>
+    <div class="hero-foot">
+      <span>اتدفع منه <b><%= egp(fund.paidTotal) %></b></span>
+      <span>الباقي <b><%= egp(Math.max(0, fund.remaining)) %></b></span>
+      <span>نصيب كل واحد <b><%= egp(fund.share) %></b></span>
+    </div>
+    <% } else { %>
+    <div class="hero-foot"><span>لسه محددتش احتياج تمويل. حط المبلغ اللي المشروع محتاجه تحت، والسيستم يقسمه بالنص.</span></div>
+    <% } %>
+  </section>
+
+  <% if (fund.settle && fund.totalNeed > 0) { %>
+  <section class="card settle">
+    <div class="card-head"><h2>تسوية بينكم</h2><span class="pill">مش دين على المشروع</span></div>
+    <p class="settle-line"><b><%= fund.settle.from %></b> يدفع لـ <b><%= fund.settle.to %></b> مبلغ <b class="out"><%= egp(fund.settle.amount) %></b> عشان تبقوا دفعتوا بالتساوي.</p>
+  </section>
+  <% } %>
+
+  <% fund.rows.forEach(function (p) { %>
   <section class="card partner-card">
     <div class="card-head">
       <h2><%= p.name %></h2>
       <span class="pill"><%= p.role === 'owner' ? 'صاحب الحساب' : 'شريك' %></span>
     </div>
     <div class="balance-line">
-      <span class="label"><%= p.balance >= 0 ? 'ليه عند الصندوق' : 'عليه للصندوق' %></span>
-      <strong class="<%= p.balance >= 0 ? 'in' : 'out' %>"><%= egp(Math.abs(p.balance)) %></strong>
+      <span class="label">مساهمته في التمويل</span>
+      <strong class="in"><%= egp(p.contributed) %></strong>
     </div>
     <ul class="kv">
-      <li><span>فلوس حطها في الشغل</span><b><%= egp(p.deposited) %></b></li>
+      <% if (fund.totalNeed > 0) { %>
+      <li><span>نصيبه من التمويل</span><b><%= egp(p.share) %></b></li>
+      <li><span>الفرق (دفع زيادة / ناقص)</span><b class="<%= p.diff >= 0 ? 'in' : 'out' %>"><%= egp(Math.abs(p.diff)) %> <%= p.diff >= 0 ? 'زيادة' : 'ناقص' %></b></li>
+      <% } %>
+      <li><span>فلوس حطها</span><b><%= egp(p.deposited) %></b></li>
       <li><span>حاجات دفعها من جيبه</span><b><%= egp(p.paid_out_of_pocket) %></b></li>
-      <li><span>سحب لنفسه</span><b><%= egp(p.withdrawn) %></b></li>
+      <li><span>فلوس خدها من الصندوق</span><b><%= egp(p.withdrawn) %></b></li>
+      <li><span>سلفة المشروع مدين له بيها</span><b class="<%= p.loans_owed > 0 ? 'out' : '' %>"><%= egp(p.loans_owed) %></b></li>
     </ul>
   </section>
   <% }) %>
+
+  <% if (fund.loansTotal > 0) { %>
+  <section class="card">
+    <div class="card-head"><h2>سلف المشروع (هترجع)</h2></div>
+    <p class="muted">دي لوحدها دين على المشروع، غير التمويل اللي بيتقسم بالنص. لما تردها، الكاش يقل وسلفة الشريك تقل بنفس المبلغ.</p>
+    <ul class="kv">
+      <% fund.rows.forEach(function (p) { if (p.loans_owed > 0) { %>
+      <li><span><%= p.name %></span><b class="out"><%= egp(p.loans_owed) %></b></li>
+      <% } }) %>
+    </ul>
+  </section>
+  <% } %>
+
+  <section class="card form">
+    <div class="card-head"><h2>احتياج تمويل جديد</h2></div>
+    <form method="post" action="<%= base %>/partners/need" class="form">
+      <div class="grid2">
+        <label class="field"><span class="field-label">المبلغ المطلوب</span><input name="amount" inputmode="decimal" placeholder="0" required></label>
+        <label class="field"><span class="field-label">التاريخ</span><input type="date" name="need_date" value="<%= today %>" required></label>
+      </div>
+      <label class="field"><span class="field-label">ملاحظات</span><input name="note" placeholder="مثال: بضاعة الشهر الجاي"></label>
+      <button class="btn primary wide" type="submit">سجّل الاحتياج</button>
+    </form>
+    <p class="muted">المبلغ بيتقسم بالنص بين الشركاء، ومش بيدخل كاش لحد ما حد يدفع.</p>
+  </section>
+
+  <section class="card form">
+    <div class="card-head"><h2>حركة شريك</h2></div>
+    <form method="post" action="<%= base %>/partners/entry" class="form">
+      <div class="field">
+        <span class="field-label">نوع الحركة</span>
+        <select name="kind">
+          <option value="contribution">دفع في التمويل</option>
+          <option value="loan">سلفة للمشروع (هترجع)</option>
+          <option value="loan_repay">رد سلفة لشريك</option>
+          <option value="withdrawal">خد فلوس من الصندوق</option>
+        </select>
+      </div>
+      <div class="grid2">
+        <label class="field"><span class="field-label">المبلغ</span><input name="amount" inputmode="decimal" placeholder="0" required></label>
+        <label class="field"><span class="field-label">التاريخ</span><input type="date" name="entry_date" value="<%= today %>" required></label>
+      </div>
+      <div class="grid2">
+        <label class="field"><span class="field-label">مين</span>
+          <select name="partner_id"><% partners.forEach(function (p) { %><option value="<%= p.id %>"><%= p.name %></option><% }) %></select>
+        </label>
+        <label class="field"><span class="field-label">طريقة الدفع</span>
+          <select name="method"><% Object.keys(METHODS).forEach(function (m) { %><option value="<%= m %>"><%= METHODS[m] %></option><% }) %></select>
+        </label>
+      </div>
+      <label class="field"><span class="field-label">ملاحظات</span><input name="note" placeholder="مثال: كملت نصيبي من فودافون كاش"></label>
+      <button class="btn wide" type="submit">سجّل الحركة</button>
+    </form>
+  </section>
+
+  <% if (fund.needs.length) { %>
+  <section class="card">
+    <div class="card-head"><h2>احتياجات التمويل</h2></div>
+    <ul class="rows">
+      <% fund.needs.forEach(function (n) { %>
+      <li>
+        <span class="kind in">تمويل</span>
+        <span class="grow"><b><%= n.note || 'احتياج تمويل' %></b><small><%= arDate(n.entry_date) %></small></span>
+        <strong class="in"><%= egp(n.amount) %></strong>
+      </li>
+      <% }) %>
+    </ul>
+  </section>
+  <% } %>
 
   <section class="card">
     <div class="card-head"><h2>حركات الشركاء</h2></div>

@@ -6,40 +6,65 @@
     <a class="link" href="<%= base %>/customers">رجوع</a>
   </div>
 
-  <div class="card stat">
-    <span class="label"><%= balance > 0 ? 'مستحق عليه' : balance < 0 ? 'دفع زيادة' : 'حسابه مسدد' %></span>
-    <strong class="<%= balance > 0 ? 'out' : 'in' %>"><%= egp(Math.abs(balance)) %></strong>
-    <% if (customer.phone) { %><small><%= customer.phone %></small><% } %>
-  </div>
+  <section class="hero">
+    <span class="label"><%= balance > 0 ? 'عليه للشغل' : balance < 0 ? 'دفع زيادة' : 'حسابه مسدد' %></span>
+    <strong class="hero-num"><%= egp(Math.abs(balance)) %></strong>
+    <div class="hero-foot">
+      <span>خد بضاعة بـ <b><%= egp(took) %></b></span>
+      <span>دفع <b><%= egp(paid) %></b></span>
+    </div>
+  </section>
 
   <% if (balance > 0) { %>
-  <form method="post" action="<%= base %>/customers/<%= customer.id %>/collect" class="card form">
-    <div class="card-head"><h2>تحصيل دفعة</h2></div>
-    <div class="grid2">
-      <label class="field"><span class="field-label">المبلغ</span><input name="amount" inputmode="decimal" placeholder="0" required></label>
-      <label class="field"><span class="field-label">التاريخ</span><input type="date" name="entry_date" value="<%= today %>" required></label>
-    </div>
-    <div class="field">
-      <span class="field-label">طريقة الدفع</span>
-      <select name="method">
-        <% Object.keys(METHODS).forEach(function (m) { %><option value="<%= m %>"><%= METHODS[m] %></option><% }) %>
-      </select>
-    </div>
-    <button class="btn primary wide" type="submit">سجّل التحصيل</button>
-  </form>
+  <section class="card form">
+    <div class="card-head"><h2>سجّل دفعة</h2></div>
+    <form method="post" action="<%= base %>/customers/<%= customer.id %>/collect" class="form">
+      <div class="grid2">
+        <label class="field"><span class="field-label">المبلغ</span><input name="amount" inputmode="decimal" placeholder="0" required></label>
+        <label class="field"><span class="field-label">التاريخ</span><input type="date" name="entry_date" value="<%= today %>" required></label>
+      </div>
+      <div class="field">
+        <span class="field-label">طريقة الدفع</span>
+        <select name="method">
+          <% Object.keys(METHODS).forEach(function (m) { %><option value="<%= m %>"><%= METHODS[m] %></option><% }) %>
+        </select>
+      </div>
+      <button class="btn primary wide" type="submit">سجّل الدفعة</button>
+    </form>
+    <p class="muted">الدفعة تنقص من حسابه على طول، وممكن تكون أقل من اللي عليه.</p>
+  </section>
   <% } %>
 
+  <section class="card form">
+    <div class="card-head"><h2>بيع آجل جديد</h2></div>
+    <form method="post" action="<%= base %>/customers/<%= customer.id %>/sale" class="form">
+      <div class="grid2">
+        <label class="field"><span class="field-label">المبلغ</span><input name="amount" inputmode="decimal" placeholder="0" required></label>
+        <label class="field"><span class="field-label">التاريخ</span><input type="date" name="entry_date" value="<%= today %>" required></label>
+      </div>
+      <label class="field"><span class="field-label">ملاحظات</span><input name="note" placeholder="مثال: برفان بلو دي شانل"></label>
+      <button class="btn wide" type="submit">سجّل بيع آجل</button>
+    </form>
+  </section>
+
   <section class="card">
-    <div class="card-head"><h2>الحركات</h2></div>
+    <div class="card-head"><h2>حركته</h2></div>
+    <% if (!entries.length) { %>
+      <p class="empty">لسه مفيش حركات مع الشخص ده.</p>
+    <% } else { %>
     <ul class="rows">
-      <% entries.forEach(function (e) { %>
+      <% entries.forEach(function (e) { var isSale = e.kind === 'sale'; var t = isSale ? 'out' : 'in'; var lbl = isSale ? 'بيع آجل' : 'دفعة'; %>
       <li>
-        <span class="kind <%= e.tone %>"><%= e.kindLabel %></span>
-        <span class="grow"><b><%= e.note || e.kindLabel %></b><small><%= arDate(e.entry_date) %><%= e.kind === 'sale' && !e.paid ? ' · آجل' : '' %></small></span>
-        <strong class="<%= e.tone %>"><bdi dir="ltr"><%= (e.tone === 'in' ? '+' : '−') + egp(e.amount) %></bdi></strong>
+        <span class="kind <%= t %>"><%= lbl %></span>
+        <span class="grow">
+          <b><%= e.note || lbl %></b>
+          <small><%= arDate(e.entry_date) %> · الباقي بعده <%= egp(e.after) %></small>
+        </span>
+        <strong class="<%= t %>"><bdi dir="ltr"><%= (isSale ? '+' : '−') + egp(e.amount) %></bdi></strong>
       </li>
       <% }) %>
     </ul>
+    <% } %>
   </section>
 </main>
 <%- include('partials/nav') %>

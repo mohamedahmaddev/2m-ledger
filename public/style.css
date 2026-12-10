@@ -303,3 +303,7 @@ html[data-theme="light"] .alert { background: rgba(189, 63, 44, .09); border-col
 html[data-theme="light"] .chart .bar-track { background: rgba(16, 24, 40, .06); }
 html[data-theme="light"] ul.bars .track { background: rgba(16, 24, 40, .07); }
 html[data-theme="light"] .fab { box-shadow: 0 12px 26px rgba(154, 116, 32, .30); }
+
+.settle { border-color: rgba(240, 128, 108, .35); }
+.settle-line { margin: 6px 0 0; font-size: 14px; line-height: 1.9; }
+.settle-line b { font-weight: 700; }

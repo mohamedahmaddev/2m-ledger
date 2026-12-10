@@ -43,12 +43,12 @@ async function seed() {
 
   await add('opening', 1130, { note: 'فلوس المشروع اللي كانت معانا قبل الشراء' });
   await add('purchase', 20, { partner: partnerId, category: 'شنط', note: 'دستة شنط سودا (12 شنطة) - دفعها الشريك من جيبه' });
-  await add('purchase', 350, { category: 'أزايز وعبوات', note: 'أزايز وعبوات' });
-  await add('purchase', 1607, { category: 'فواحات', note: 'فواحات' });
-  await add('purchase', 180, { category: 'خامات', note: 'خامات' });
-  await add('deposit', 1007, { partner: ownerId, method: 'vodafone', note: 'كملت من فودافون كاش بتاعي بعد ما فلوس المشروع خلصت' });
+  await add('purchase', 350, { category: 'أزايز وعبوات', note: 'أزايز وعبوات - من كاش المشروع' });
+  await add('purchase', 780, { category: 'فواحات', note: 'فواحات - الجزء اللي اتدفع من كاش المشروع' });
+  await add('purchase', 827, { partner: ownerId, category: 'فواحات', note: 'فواحات - الجزء اللي دفعته من جيبي' });
+  await add('purchase', 180, { partner: ownerId, category: 'خامات', note: 'خامات - دفعتها من جيبي' });
 
-  const s = await db.query(`select coalesce(sum(case when kind='opening' then amount when kind='deposit' then amount when kind='sale' and paid then amount when kind='collection' then amount when kind='withdrawal' then -amount when kind in ('purchase','expense') and partner_id is null then -amount else 0 end),0) as cash from entries`);
+  const s = await db.query(`select coalesce(sum(case when kind='opening' then amount when kind in ('deposit','contribution','loan') then amount when kind='sale' and paid then amount when kind='collection' then amount when kind='withdrawal' then -amount when kind in ('purchase','expense') and partner_id is null then -amount else 0 end),0) as cash from entries`);
   console.log('seeded. cash =', s.rows[0].cash);
 }
 

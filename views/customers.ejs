@@ -2,15 +2,21 @@
 <%- include('partials/top') %>
 <main class="wrap">
   <div class="page-head">
-    <h1 class="h1">العملاء</h1>
-    <a class="link" href="<%= base %>/reports">التقارير</a>
+    <h1 class="h1">حسابات الناس</h1>
+    <a class="link" href="<%= base %>/stats">الإحصائيات</a>
   </div>
-  <div class="card stat">
-    <span class="label">إجمالي اللي لسه عند العملاء</span>
-    <strong class="out"><%= egp(owed) %></strong>
-  </div>
+
+  <section class="hero">
+    <span class="label">فلوس عند ناس بره</span>
+    <strong class="hero-num"><%= egp(owed) %></strong>
+    <div class="hero-foot">
+      <span><%= customers.filter(function (c) { return c.balance > 0; }).length %> شخص عليهم فلوس</span>
+      <span>الكاش لوحده في الرئيسية</span>
+    </div>
+  </section>
+
   <% if (!customers.length) { %>
-    <div class="card"><p class="empty">لسه مفيش عملاء. أول ما تسجّل بيع باسم عميل هيظهر هنا.</p></div>
+    <div class="card"><p class="empty">لسه مفيش حد. أول ما تسجّل بيع آجل باسم حد هيظهر هنا.</p></div>
   <% } else { %>
   <ul class="people card">
     <% customers.forEach(function (c) { %>
@@ -31,6 +37,8 @@
     <% }) %>
   </ul>
   <% } %>
+
+  <p class="muted" style="text-align:center">اضغط على أي اسم تشوف حركته وتسجّل له دفعة أو بيع آجل.</p>
 </main>
 <%- include('partials/nav') %>
 <%- include('partials/foot') %>

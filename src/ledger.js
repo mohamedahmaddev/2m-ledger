@@ -4,10 +4,10 @@ const { KINDS, isoDate } = require('./format');
 
 const CASH_EXPR = `case
     when kind = 'opening' then amount
-    when kind = 'deposit' then amount
+    when kind in ('deposit','contribution','loan') then amount
     when kind = 'collection' then amount
     when kind = 'sale' and paid then amount
-    when kind = 'withdrawal' then -amount
+    when kind in ('withdrawal','loan_repay') then -amount
     when kind in ('purchase','expense') and partner_id is null then -amount
     else 0 end`;
 
@@ -49,21 +49,61 @@ async function monthSummary(month) {
 
 async function partners() {
   const r = await db.query(`
-    select u.id, u.name, u.role, u.username, u.active,
-      coalesce(sum(case
-        when e.kind = 'deposit' then e.amount
-        when e.kind = 'withdrawal' then -e.amount
-        when e.kind in ('purchase','expense') and e.partner_id = u.id then e.amount
-        else 0 end), 0) as balance,
-      coalesce(sum(case when e.kind = 'deposit' then e.amount else 0 end), 0) as deposited,
+    select u.id, u.name, u.role, u.username, u.active, u.pocket_is_loan,
+      coalesce(sum(case when e.kind in ('deposit','contribution') then e.amount else 0 end), 0) as deposited,
       coalesce(sum(case when e.kind in ('purchase','expense') and e.partner_id = u.id then e.amount else 0 end), 0) as paid_out_of_pocket,
-      coalesce(sum(case when e.kind = 'withdrawal' then e.amount else 0 end), 0) as withdrawn
+      coalesce(sum(case when e.kind = 'withdrawal' then e.amount else 0 end), 0) as withdrawn,
+      coalesce(sum(case when e.kind = 'loan' then e.amount when e.kind = 'loan_repay' then -e.amount else 0 end), 0) as loans_cash
     from users u
     left join entries e on e.partner_id = u.id
     where u.role in ('owner','partner')
-    group by u.id, u.name, u.role, u.username, u.active
+    group by u.id, u.name, u.role, u.username, u.active, u.pocket_is_loan
     order by u.role, u.id`);
-  return r.rows.map((p) => ({ ...p, balance: Number(p.balance), deposited: Number(p.deposited), paid_out_of_pocket: Number(p.paid_out_of_pocket), withdrawn: Number(p.withdrawn) }));
+  return r.rows.map((p) => {
+    const deposited = Number(p.deposited), oop = Number(p.paid_out_of_pocket), withdrawn = Number(p.withdrawn);
+    const loansCash = Number(p.loans_cash);
+    const pocketLoan = p.pocket_is_loan ? oop : 0;
+    return {
+      ...p,
+      deposited, paid_out_of_pocket: oop, withdrawn,
+      contributed: deposited + (p.pocket_is_loan ? 0 : oop) - withdrawn,
+      loans_owed: pocketLoan + loansCash,
+    };
+  });
+}
+
+async function funding() {
+  const [needsR, people] = await Promise.all([
+    db.query('select * from funding_needs order by need_date desc, id desc limit 50'),
+    partners(),
+  ]);
+  const needs = needsR.rows.map((n) => ({ ...n, amount: Number(n.amount), entry_date: isoDate(n.need_date) }));
+  const totalNeed = needs.reduce((a, n) => a + n.amount, 0);
+  const count = people.length || 1;
+  const share = totalNeed / count;
+  const paidTotal = people.reduce((a, p) => a + p.contributed, 0);
+  const rows = people.map((p) => ({ ...p, share, diff: p.contributed - share }));
+  let settle = null;
+  if (people.length === 2) {
+    const [a, b] = rows;
+    const d = a.contributed - b.contributed;
+    if (Math.abs(d) > 0.004) {
+      const more = d > 0 ? a : b;
+      const less = d > 0 ? b : a;
+      settle = { from: less.name, to: more.name, amount: Math.abs(d) / 2 };
+    }
+  }
+  const loansTotal = people.reduce((a, p) => a + Math.max(0, p.loans_owed), 0);
+  return { needs, totalNeed, share, paidTotal, remaining: totalNeed - paidTotal, rows, settle, loansTotal, count };
+}
+
+async function addFundingNeed({ need_date, amount, note }, user) {
+  const a = Number(amount);
+  if (!(a > 0)) throw new Error('المبلغ لازم يكون أكبر من صفر');
+  const r = await db.query(
+    'insert into funding_needs (need_date, amount, note, created_by) values ($1,$2,$3,$4) returning id',
+    [need_date || null, a, note || null, user ? user.id : null]);
+  return r.rows[0].id;
 }
 
 async function customers() {
@@ -267,4 +307,4 @@ async function stats() {
   return { totals, partners: people, topItems: items, daily, monthly, stock, products: items_left };
 }
 
-module.exports = { products, stockSummary, addProduct, adjustProduct, summary, monthSummary, partners, customers, recentEntries, listEntries, byCategory, byMethod, addEntry, deleteEntry, findOrCreateCustomer, CASH_EXPR, topItems, dailySeries, monthlySeries, stats };
+module.exports = { products, stockSummary, addProduct, adjustProduct, summary, monthSummary, partners, funding, addFundingNeed, customers, recentEntries, listEntries, byCategory, byMethod, addEntry, deleteEntry, findOrCreateCustomer, CASH_EXPR, topItems, dailySeries, monthlySeries, stats };

@@ -9,30 +9,31 @@
     <div class="hero-foot">
       <span>مبيعات <b><%= egp(summary.sales_total) %></b></span>
       <span>مشتريات ومصاريف <b><%= egp(summary.spend_total) %></b></span>
+      <span>مبيعات <%= arMonth(thisMonth) %> <b><%= egp(month.sales_total) %></b></span>
     </div>
   </section>
 
   <div class="grid2">
     <div class="card stat">
-      <span class="label">مستحق عند العملاء</span>
-      <strong><%= egp(Math.max(0, summary.receivables)) %></strong>
-      <small>اللي لسه محدش دفعهم</small>
+      <span class="label">فلوس عند ناس بره</span>
+      <strong class="in"><%= egp(Math.max(0, summary.receivables)) %></strong>
+      <small>بضاعة بالآجل لسه محدش دفعها</small>
     </div>
     <div class="card stat">
-      <span class="label">مبيعات <%= arMonth(thisMonth) %></span>
-      <strong><%= egp(month.sales_total) %></strong>
-      <small><%= month.entries_count %> حركة الشهر ده</small>
+      <span class="label">سلف الشركاء</span>
+      <strong class="out"><%= egp(loansTotal) %></strong>
+      <small>المشروع مدين بيها وترجع</small>
     </div>
   </div>
 
   <section class="card">
-    <div class="card-head"><h2>حساب الشركاء</h2><a href="<%= base %>/partners" class="link">التفاصيل</a></div>
+    <div class="card-head"><h2>التمويل والشركاء</h2><a href="<%= base %>/partners" class="link">التفاصيل</a></div>
     <ul class="people">
       <% partners.forEach(function (p) { %>
       <li>
         <span class="avatar"><%= p.name.trim().charAt(0) %></span>
-        <span class="grow"><b><%= p.name %></b><small><%= p.balance >= 0 ? 'ليه عند الصندوق' : 'عليه للصندوق' %></small></span>
-        <strong class="<%= p.balance >= 0 ? 'in' : 'out' %>"><%= egp(Math.abs(p.balance)) %></strong>
+        <span class="grow"><b><%= p.name %></b><small>مساهمته <%= egp(p.contributed) %><% if (p.loans_owed > 0) { %> · سلفة <%= egp(p.loans_owed) %><% } %></small></span>
+        <strong class="<%= p.loans_owed > 0 ? 'out' : 'in' %>"><%= egp(p.loans_owed > 0 ? p.loans_owed : p.contributed) %></strong>
       </li>
       <% }) %>
     </ul>

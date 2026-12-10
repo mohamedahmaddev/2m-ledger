@@ -41,13 +41,29 @@ create table if not exists entries (
   source text not null default 'app',
   created_by int references users(id) on delete set null,
   created_at timestamptz not null default now(),
-  constraint entries_kind_ck check (kind in ('opening','deposit','withdrawal','purchase','expense','sale','collection')),
+  constraint entries_kind_ck check (kind in ('opening','deposit','withdrawal','purchase','expense','sale','collection','contribution','loan','loan_repay')),
   constraint entries_amount_ck check (amount >= 0)
 );
 
 create index if not exists entries_date_idx on entries (entry_date desc, id desc);
 create index if not exists entries_customer_idx on entries (customer_id);
 create index if not exists entries_partner_idx on entries (partner_id);
+
+alter table entries drop constraint if exists entries_kind_ck;
+alter table entries add constraint entries_kind_ck check (kind in ('opening','deposit','withdrawal','purchase','expense','sale','collection','contribution','loan','loan_repay'));
+
+create table if not exists funding_needs (
+  id serial primary key,
+  need_date date not null default current_date,
+  amount numeric(12,2) not null check (amount > 0),
+  note text,
+  created_by int references users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+-- what a partner paid from his own pocket is a loan the project repays (owner), or a contribution (partner)
+alter table users add column if not exists pocket_is_loan boolean not null default false;
+update users set pocket_is_loan = true where role = 'owner';
 
 alter table entries add column if not exists product_id int references products(id) on delete set null;
 alter table entries add column if not exists qty numeric(12,3);

@@ -41,7 +41,8 @@ router.get('/', requireLogin, async (req, res) => {
     ledger.summary(), ledger.monthSummary(fmt.thisMonth()), ledger.partners(), ledger.recentEntries(8), ledger.customers(),
   ]);
   const debtors = customers.filter((c) => c.balance > 0).slice(0, 5);
-  res.render('dashboard', { title: 'الرئيسية', summary, month, partners, recent, debtors, saved: req.query.saved === '1' });
+  const loansTotal = partners.reduce((a, p) => a + Math.max(0, p.loans_owed), 0);
+  res.render('dashboard', { title: 'الرئيسية', summary, month, partners, recent, debtors, loansTotal, saved: req.query.saved === '1' });
 });
 
 // ---------- entries ----------
@@ -114,7 +115,7 @@ router.post('/entries/:id/delete', requireLogin, async (req, res) => {
 router.get('/customers', requireLogin, async (req, res) => {
   const customers = await ledger.customers();
   const owed = customers.reduce((a, c) => a + Math.max(0, c.balance), 0);
-  res.render('customers', { title: 'العملاء', customers, owed });
+  res.render('customers', { title: 'حسابات', customers, owed });
 });
 
 router.get('/customers/:id', requireLogin, async (req, res) => {
@@ -123,8 +124,35 @@ router.get('/customers/:id', requireLogin, async (req, res) => {
   const customer = r.rows[0];
   if (!customer) return res.status(404).render('error', { title: 'مش موجود', message: 'العميل ده مش موجود.' });
   const entries = await ledger.listEntries({ customerId: id, limit: 100 });
-  const balance = entries.reduce((a, e) => a + (e.kind === 'sale' && !e.paid ? e.amount : e.kind === 'collection' ? -e.amount : 0), 0);
-  res.render('customer', { title: customer.name, customer, entries, balance });
+  const delta = (e) => (e.kind === 'sale' && !e.paid ? e.amount : e.kind === 'collection' ? -e.amount : 0);
+  const balance = entries.reduce((a, e) => a + delta(e), 0);
+  // oldest first so each row can carry the balance after it, then show newest first
+  const chrono = entries.slice().reverse();
+  let run = 0;
+  const withRun = chrono.map((e) => { run += delta(e); return { ...e, after: run }; }).reverse();
+  const took = entries.filter((e) => e.kind === 'sale' && !e.paid).reduce((a, e) => a + e.amount, 0);
+  const paid = entries.filter((e) => e.kind === 'collection').reduce((a, e) => a + e.amount, 0);
+  res.render('customer', { title: customer.name, customer, entries: withRun, balance, took, paid });
+});
+
+router.post('/customers/:id/sale', requireLogin, async (req, res) => {
+  const id = Number(req.params.id);
+  const amount = fmt.parseAmount(req.body.amount);
+  try {
+    await ledger.addEntry({
+      entry_date: req.body.entry_date || fmt.today(),
+      kind: 'sale',
+      amount,
+      method: req.body.method || 'cash',
+      customer_id: id,
+      paid: false,
+      note: req.body.note || 'بيع آجل',
+      source: 'app',
+    }, currentUser(req));
+    res.redirect(`/customers/${id}`);
+  } catch (e) {
+    res.status(400).render('error', { title: 'مشكلة', message: String(e.message || e) });
+  }
 });
 
 router.post('/customers/:id/collect', requireLogin, async (req, res) => {
@@ -149,19 +177,56 @@ router.post('/customers/:id/collect', requireLogin, async (req, res) => {
 // ---------- partners ----------
 router.get('/partners', requireLogin, async (req, res) => {
   const partners = await ledger.partners();
+  const fund = await ledger.funding();
   const r = await db.query(`
     select e.*, u.name as partner_name, c.name as customer_name
     from entries e left join users u on u.id = e.partner_id left join customers c on c.id = e.customer_id
     where e.partner_id is not null or e.kind in ('opening','deposit','withdrawal')
     order by e.entry_date desc, e.id desc limit 60`);
-  res.render('partners', { title: 'الشركاء', partners, entries: r.rows.map((e) => ({ ...e, amount: Number(e.amount), entry_date: fmt.isoDate(e.entry_date), kindLabel: (fmt.KINDS[e.kind] || {}).label || e.kind, tone: (fmt.KINDS[e.kind] || {}).tone || 'in' })) });
+  res.render('partners', { title: 'التمويل والشركاء', saved: req.query.saved === '1', partners, fund, entries: r.rows.map((e) => ({ ...e, amount: Number(e.amount), entry_date: fmt.isoDate(e.entry_date), kindLabel: (fmt.KINDS[e.kind] || {}).label || e.kind, tone: (fmt.KINDS[e.kind] || {}).tone || 'in' })) });
 });
 
 // ---------- reports ----------
+router.post('/partners/need', requireLogin, async (req, res) => {
+  try {
+    await ledger.addFundingNeed({
+      need_date: req.body.need_date || fmt.today(),
+      amount: fmt.parseAmount(req.body.amount),
+      note: req.body.note || null,
+    }, currentUser(req));
+    res.redirect('/partners?saved=1');
+  } catch (e) {
+    res.status(400).render('error', { title: 'مشكلة', message: String(e.message || e) });
+  }
+});
+
+const PARTNER_KINDS = { contribution: 'تمويل من شريك', loan: 'سلفة من شريك', loan_repay: 'رد سلفة لشريك', withdrawal: 'فلوس خدها شريك' };
+
+router.post('/partners/entry', requireLogin, async (req, res) => {
+  const kind = PARTNER_KINDS[req.body.kind] ? req.body.kind : null;
+  if (!kind) return res.status(400).render('error', { title: 'مشكلة', message: 'نوع الحركة مش معروف.' });
+  try {
+    await ledger.addEntry({
+      entry_date: req.body.entry_date || fmt.today(),
+      kind,
+      amount: fmt.parseAmount(req.body.amount),
+      method: req.body.method || 'cash',
+      partner_id: Number(req.body.partner_id),
+      note: req.body.note || PARTNER_KINDS[kind],
+      source: 'app',
+    }, currentUser(req));
+    res.redirect('/partners?saved=1');
+  } catch (e) {
+    res.status(400).render('error', { title: 'مشكلة', message: String(e.message || e) });
+  }
+});
+
 router.get('/stats', requireLogin, async (req, res) => {
   const s = await ledger.stats();
+  const loansTotal = s.partners.reduce((a, p) => a + Math.max(0, p.loans_owed), 0);
   res.render('stats', {
     title: 'الإحصائيات',
+    loansTotal,
     totals: s.totals,
     partners: s.partners,
     topItems: s.topItems,
