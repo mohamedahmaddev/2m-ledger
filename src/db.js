@@ -27,7 +27,9 @@ if (process.env.DATABASE_URL) {
 }
 
 async function init() {
-  const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+  let schema;
+  try { schema = require('./schema.generated.js'); }
+  catch (e) { schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'); }
   await exec(schema);
 }
 

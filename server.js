@@ -7,11 +7,32 @@ const { sameOrigin } = require('./src/auth');
 const fmt = require('./src/format');
 const pages = require('./src/routes/pages');
 const api = require('./src/routes/api');
+const renderer = require('./src/render');
 
 const app = express();
 app.set('trust proxy', 1);
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+// Views are compiled into src/views.generated.js at build time so the app runs
+// from a single bundle (Netlify function) without reading files at runtime.
+app.engine('ejs', (filePath, options, cb) => {
+  try {
+    cb(null, renderer.render(path.basename(filePath), options));
+  } catch (e) { cb(e); }
+});
+
+// When views are compiled into the bundle there is no views directory on disk,
+// so resolve templates from the map instead of the filesystem.
+if (renderer.hasCompiled) {
+  const View = require('express/lib/view');
+  class CompiledView extends View {
+    lookup(name) { this.name = name; this.path = name; return name; }
+    render(options, cb) {
+      try { cb(null, renderer.render(this.name, options)); } catch (e) { cb(e); }
+    }
+  }
+  app.set('view', CompiledView);
+}
 app.use(express.urlencoded({ extended: true, limit: '200kb' }));
 app.use(express.json({ limit: '200kb' }));
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
@@ -50,8 +71,11 @@ app.use((req, res) => res.status(404).render('error', { title: 'مش موجود'
 
 const port = process.env.PORT || 3000;
 
+// One shared init so the serverless handler and a normal process both wait for the schema.
+const ready = db.init().catch((e) => { console.error('db init failed', e.message); throw e; });
+
 async function start() {
-  await db.init();
+  await ready;
   app.listen(port, () => console.log(`2M ledger on :${port} (${db.driver})`));
 }
 
@@ -59,4 +83,4 @@ if (require.main === module) {
   start().catch((e) => { console.error('failed to start', e); process.exit(1); });
 }
 
-module.exports = { app, start };
+module.exports = { app, start, ready };
