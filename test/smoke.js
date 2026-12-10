@@ -127,6 +127,13 @@ async function req(pathname, opts = {}) {
   const badAmount = await req('/entries', { method: 'POST', form: { kind: 'sale', amount: 'abc', entry_date: '2026-12-10', customer_name: 'x' } });
   check('bad amount rejected', badAmount.status === 400);
 
+  const azaz = await req('/azaz');
+  check('azaz page renders', azaz.status === 200 && azaz.text.includes('الأزاز'));
+  const shots = (azaz.text.match(/img\/azaz\//g) || []).length;
+  check('azaz shows every photo twice (grid + lightbox)', shots === 46, String(shots));
+  const shot = await fetch(base + '/img/azaz/image-7019ad2b.jpg');
+  check('azaz image served', shot.status === 200 && (shot.headers.get('content-type') || '').startsWith('image/'));
+
   const failed = results.filter((r) => !r.ok);
   console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
   srv.kill();

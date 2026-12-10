@@ -1,0 +1,39 @@
+<%- include('partials/head') %>
+<%- include('partials/top') %>
+<main class="wrap" id="azaz-top">
+  <div class="page-head">
+    <h1 class="h1">الأزاز</h1>
+    <a class="link" href="<%= base %>/stock">المخزن</a>
+  </div>
+
+  <p class="hint">كتالوج صور للعرض والإعلان عن الطلبات. مش مخزن، ومفيش كميات ولا أسعار.</p>
+
+  <% groups.forEach(function (g) { %>
+  <section class="card">
+    <div class="card-head">
+      <h2><%= g.title %></h2>
+      <span class="pill"><%= g.items.length %> صورة</span>
+    </div>
+    <div class="shots">
+      <% g.items.forEach(function (it, i) { %>
+      <a class="shot" href="#<%= g.key %>-<%= i %>">
+        <img src="<%= base %>/img/azaz/<%= it.file %>" alt="<%= it.label %>" loading="lazy" width="600" height="600">
+        <span><%= it.label %></span>
+      </a>
+      <% }) %>
+    </div>
+  </section>
+  <% }) %>
+
+  <% groups.forEach(function (g) { %>
+    <% g.items.forEach(function (it, i) { %>
+    <div class="lb" id="<%= g.key %>-<%= i %>">
+      <a class="lb-close" href="#azaz-top" aria-label="إغلاق">✕</a>
+      <img src="<%= base %>/img/azaz/<%= it.file %>" alt="<%= it.label %>">
+      <p><%= g.title %> · <%= it.label %></p>
+    </div>
+    <% }) %>
+  <% }) %>
+</main>
+<%- include('partials/nav') %>
+<%- include('partials/foot') %>

@@ -3,7 +3,7 @@
 <main class="wrap">
   <div class="page-head">
     <h1 class="h1">المخزن</h1>
-    <a class="link" href="<%= base %>/stats">الإحصائيات</a>
+    <span class="page-links"><a class="link" href="<%= base %>/azaz">الأزاز</a><a class="link" href="<%= base %>/stats">الإحصائيات</a></span>
   </div>
 
   <% if (message === 'saved') { %><div class="toast">تم الحفظ ✓</div><% } %>
@@ -27,6 +27,7 @@
         <h2><%= p.name %></h2>
         <% if (p.category) { %><span class="pill"><%= p.category %></span><% } %>
       </div>
+      <% if (p.image) { %><img class="prod-img" src="<%= base %>/img/products/<%= p.image %>" alt="<%= p.name %>" loading="lazy"><% } %>
       <ul class="kv">
         <li><span>فاضل</span><b><%= p.qty %> <%= p.unit %></b></li>
         <li><span>تكلفة الوحدة</span><b><%= egp(p.unit_cost) %></b></li>

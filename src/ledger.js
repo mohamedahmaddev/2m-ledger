@@ -269,7 +269,7 @@ async function deleteEntry(id, user) {
 
 
 async function products() {
-  const r = await db.query(`select id, name, category, qty, unit, unit_cost from products where active order by category nulls last, name`);
+  const r = await db.query(`select id, name, category, qty, unit, unit_cost, image from products where active order by category nulls last, name`);
   return r.rows.map((p) => ({
     ...p,
     qty: Number(p.qty),

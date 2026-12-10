@@ -390,6 +390,11 @@ router.post('/stock/:id/edit', requireLogin, async (req, res) => {
   res.redirect(base + '/stock?saved=1');
 });
 
+// ---------- الأزاز: كتالوج صور (مش مخزن) ----------
+router.get('/azaz', requireLogin, async (req, res) => {
+  res.render('azaz', { title: 'الأزاز', groups: require('../gallery') });
+});
+
 router.get('/settings', requireLogin, async (req, res) => {
   const users = await db.query('select id, username, name, role, active from users order by id');
   res.render('settings', { title: 'الإعدادات', users: users.rows, message: req.query.ok || null, apiOn: Boolean(process.env.API_TOKEN) });

@@ -18,6 +18,8 @@ create table if not exists products (
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
+-- صور المنتجات (اختياري): اسم الملف في public/img/products
+alter table products add column if not exists image text;
 
 create table if not exists customers (
   id serial primary key,
