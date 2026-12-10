@@ -62,7 +62,7 @@
       <% recent.forEach(function (e) { %>
       <li>
         <span class="kind <%= e.tone %>"><%= e.kindLabel %></span>
-        <span class="grow"><b><%= e.customer_name || e.note || e.kindLabel %></b><small><%= arDate(e.entry_date) %><%= METHODS[e.method] ? ' · ' + METHODS[e.method] : '' %></small></span>
+        <span class="grow"><b><%= e.customer_name || e.note || e.kindLabel %></b><small><%= arDate(e.entry_date) %><%= e.kind === 'sale' && !e.paid ? ' · آجل' : (METHODS[e.method] ? ' · ' + METHODS[e.method] : '') %></small></span>
         <strong class="<%= e.tone %>"><bdi dir="ltr"><%= (e.tone === 'in' ? '+' : '−') + egp(e.amount) %></bdi></strong>
       </li>
       <% }) %>
