@@ -94,3 +94,33 @@ create table if not exists orders (
 alter table orders drop constraint if exists orders_status_ck;
 alter table orders add constraint orders_status_ck check (status in ('pending','delivered'));
 create index if not exists orders_customer_idx on orders (customer_id, status);
+
+-- دفعات الشراء: كل شراء بكمية بيبقى دفعة بتكلفتها، والبيع بيسحب منها الأول فالأول
+create table if not exists purchase_lots (
+  id serial primary key,
+  entry_id int references entries(id) on delete set null,
+  product_id int not null references products(id) on delete cascade,
+  qty_in numeric(12,3) not null,
+  qty_left numeric(12,3) not null,
+  unit_cost numeric(12,2) not null,
+  received_at date not null default current_date,
+  created_at timestamptz not null default now()
+);
+create index if not exists purchase_lots_product_idx on purchase_lots (product_id, received_at, id);
+
+create table if not exists sale_lot_allocations (
+  id serial primary key,
+  sale_entry_id int not null references entries(id) on delete cascade,
+  lot_id int references purchase_lots(id) on delete set null,
+  qty numeric(12,3) not null,
+  unit_cost numeric(12,2) not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists sale_lot_sale_idx on sale_lot_allocations (sale_entry_id);
+
+-- دفعة افتتاحية لكل صنف عنده مخزون، بتكلفته الحالية، عشان أول بيع بعد التغيير يلاقي حاجة يسحب منها
+insert into purchase_lots (entry_id, product_id, qty_in, qty_left, unit_cost, received_at)
+select null, p.id, p.qty, p.qty, p.unit_cost, current_date
+from products p
+where p.qty > 0 and p.active
+  and not exists (select 1 from purchase_lots l where l.product_id = p.id);

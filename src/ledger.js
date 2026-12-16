@@ -229,6 +229,24 @@ async function findOrCreateCustomer(name, phone) {
   return ins.rows[0].id;
 }
 
+// يسحب من دفعات الشراء الأول فالأول ويرجع اللي اتسحب والمتبقي
+async function allocateLots(productId, qty) {
+  const r = await db.query(
+    `select id, qty_left, unit_cost from purchase_lots
+      where product_id = $1 and qty_left > 0
+      order by received_at, id`, [productId]);
+  let need = Number(qty);
+  const picked = [];
+  for (const lot of r.rows) {
+    if (need <= 0) break;
+    const take = Math.min(Number(lot.qty_left), need);
+    if (take <= 0) continue;
+    picked.push({ lot_id: lot.id, qty: Number(take.toFixed(3)), unit_cost: Number(lot.unit_cost) });
+    need = Number((need - take).toFixed(3));
+  }
+  return { picked, remaining: Number(need.toFixed(3)) };
+}
+
 async function addEntry(input, user) {
   const { entry_date, kind, amount, method, customer_name, customer_id, partner_id, paid, note, category, source, product_id, qty } = input;
   const amt = Number(amount);
@@ -245,26 +263,93 @@ async function addEntry(input, user) {
   const pid = product_id ? Number(product_id) : null;
   const q = Number(qty) || 0;
 
+  // البيع بيتكلف من الدفعات اللي اتشرت فعلاً، والمتبقي اللي مالوش دفعة بيتكلف بمتوسط الصنف
+  let saleCost = null;
+  let allocations = [];
+  if (pid && q > 0 && kind === 'sale') {
+    const alloc = await allocateLots(pid, q);
+    allocations = alloc.picked;
+    if (alloc.remaining > 0) {
+      const pr = await db.query('select unit_cost from products where id = $1', [pid]);
+      const fallback = Number(((pr.rows[0] || {}).unit_cost) || 0);
+      allocations.push({ lot_id: null, qty: alloc.remaining, unit_cost: fallback });
+    }
+    const total = allocations.reduce((sum, a) => sum + a.qty * a.unit_cost, 0);
+    saleCost = Math.round((total / q) * 100) / 100;
+  }
+
   const r = await db.query(`
     insert into entries (entry_date, kind, amount, method, customer_id, partner_id, paid, note, category, source, created_by, product_id, qty, unit_cost)
     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,
-      case when $2 = 'sale' and $12::int is not null then (select unit_cost from products where id = $12::int) else null end)
+      case when $2 = 'sale' and $12::int is not null then coalesce($14::numeric, (select unit_cost from products where id = $12::int)) else null end)
     returning id`,
-    [date, kind, amt, method || 'cash', cid, partner_id || null, paidFlag, note || null, category || null, source || 'app', user ? user.id : null, pid, q > 0 ? q : null]);
+    [date, kind, amt, method || 'cash', cid, partner_id || null, paidFlag, note || null, category || null, source || 'app', user ? user.id : null, pid, q > 0 ? q : null, saleCost]);
+
+  const entryId = r.rows[0].id;
 
   if (pid && q > 0) {
     if (kind === 'sale') {
+      for (const a of allocations) {
+        await db.query('insert into sale_lot_allocations (sale_entry_id, lot_id, qty, unit_cost) values ($1,$2,$3,$4)',
+          [entryId, a.lot_id, a.qty, a.unit_cost]);
+        if (a.lot_id) {
+          await db.query('update purchase_lots set qty_left = greatest(0, qty_left - $2) where id = $1', [a.lot_id, a.qty]);
+        }
+      }
       await db.query('update products set qty = greatest(0, qty - $2) where id = $1', [pid, q]);
     } else if (kind === 'purchase') {
+      await db.query(`insert into purchase_lots (entry_id, product_id, qty_in, qty_left, unit_cost, received_at)
+                      values ($1,$2,$3,$3,$4,$5)`,
+        [entryId, pid, q, Math.round((amt / q) * 100) / 100, date]);
       await db.query('update products set qty = qty + $2, unit_cost = case when $2 > 0 then round($3::numeric / $2, 2) else unit_cost end where id = $1', [pid, q, amt]);
     }
   }
-  return r.rows[0].id;
+  return entryId;
 }
 
 async function deleteEntry(id, user) {
+  const r = await db.query('select id, kind, product_id, qty from entries where id = $1 and deleted_at is null', [id]);
+  const e = r.rows[0];
+  if (e) {
+    if (e.kind === 'sale') {
+      // الحركة الملغية بترجّع اللي سحبته من الدفعات
+      const allocs = await db.query('select lot_id, qty from sale_lot_allocations where sale_entry_id = $1', [id]);
+      for (const a of allocs.rows) {
+        if (a.lot_id) {
+          await db.query('update purchase_lots set qty_left = qty_left + $2 where id = $1', [a.lot_id, a.qty]);
+        }
+      }
+      await db.query('delete from sale_lot_allocations where sale_entry_id = $1', [id]);
+    } else if (e.kind === 'purchase') {
+      // دفعة الشراء تتشال بس لو مفيش بيع سحب منها
+      await db.query('delete from purchase_lots where entry_id = $1 and qty_left = qty_in', [id]);
+    }
+  }
   await db.query('update entries set deleted_at = now(), deleted_by = $2 where id = $1 and deleted_at is null',
     [id, user ? user.id : null]);
+}
+
+// دفعات كل الأصناف مع بعض، للعرض في صفحة المخزن
+async function allLots() {
+  const r = await db.query(`select id, product_id, qty_in, qty_left, unit_cost,
+      to_char(received_at, 'YYYY-MM-DD') as received_at_label
+    from purchase_lots order by received_at, id`);
+  return r.rows.map((l) => ({
+    ...l,
+    qty_in: Number(l.qty_in),
+    qty_left: Number(l.qty_left),
+    unit_cost: Number(l.unit_cost),
+  }));
+}
+
+// من أي شراء اتسحبت الحركة دي
+async function entryLots(entryId) {
+  const r = await db.query(`select a.qty, a.unit_cost,
+      to_char(l.received_at, 'YYYY-MM-DD') as received_at_label
+    from sale_lot_allocations a
+    left join purchase_lots l on l.id = a.lot_id
+    where a.sale_entry_id = $1 order by a.id`, [entryId]);
+  return r.rows.map((a) => ({ ...a, qty: Number(a.qty), unit_cost: Number(a.unit_cost) }));
 }
 
 
@@ -390,4 +475,4 @@ async function trash(limit = 100) {
   }));
 }
 
-module.exports = { orders, addOrder, deliverOrder, deleteOrder, pendingOrders, updateEntry, restoreEntry, trash, products, stockSummary, addProduct, adjustProduct, summary, monthSummary, partners, funding, addFundingNeed, customers, recentEntries, listEntries, byCategory, byMethod, addEntry, deleteEntry, findOrCreateCustomer, CASH_EXPR, topItems, dailySeries, monthlySeries, stats };
+module.exports = { allLots, entryLots, orders, addOrder, deliverOrder, deleteOrder, pendingOrders, updateEntry, restoreEntry, trash, products, stockSummary, addProduct, adjustProduct, summary, monthSummary, partners, funding, addFundingNeed, customers, recentEntries, listEntries, byCategory, byMethod, addEntry, deleteEntry, findOrCreateCustomer, CASH_EXPR, topItems, dailySeries, monthlySeries, stats };

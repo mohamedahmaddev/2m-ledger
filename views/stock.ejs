@@ -33,6 +33,16 @@
         <li><span>تكلفة الوحدة</span><b><%= egp(p.unit_cost) %></b></li>
         <li><span>قيمته</span><b class="in"><%= egp(p.value) %></b></li>
       </ul>
+      <% if (p.lots && p.lots.length) { %>
+      <details class="more">
+        <summary>دفعات الشراء (<%= p.lots.length %>)</summary>
+        <ul class="kv">
+          <% p.lots.forEach(function (l) { %>
+            <li><span><%= l.received_at_label %></span><b><%= l.qty_left %> × <%= egp(l.unit_cost) %></b></li>
+          <% }) %>
+        </ul>
+      </details>
+      <% } %>
       <form method="post" action="<%= base %>/stock/<%= p.id %>/move" class="inline-filter">
         <input name="qty" inputmode="decimal" placeholder="الكمية" required>
         <button class="btn sm" type="submit" name="dir" value="in">زود</button>

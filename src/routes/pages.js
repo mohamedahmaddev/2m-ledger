@@ -122,6 +122,7 @@ router.get('/entries/:id', requireLogin, async (req, res) => {
     where e.id = $1`, [id]);
   const row = r.rows[0];
   if (!row) return res.status(404).render('error', { title: 'مش موجودة', message: 'الحركة دي مش موجودة.' });
+  const lots = row.kind === 'sale' ? await ledger.entryLots(id) : [];
   const meta = fmt.KINDS[row.kind] || { label: row.kind, tone: 'in' };
   const entry = {
     ...row,
@@ -131,7 +132,7 @@ router.get('/entries/:id', requireLogin, async (req, res) => {
     tone: meta.tone,
     created_at_label: row.created_at ? new Date(row.created_at).toISOString().slice(0, 10) : '',
   };
-  res.render('entry', { title: entry.kindLabel, entry, saved: req.query.saved === '1' });
+  res.render('entry', { lots, title: entry.kindLabel, entry, saved: req.query.saved === '1' });
 });
 
 router.post('/entries/:id/edit', requireLogin, async (req, res) => {
@@ -352,7 +353,8 @@ router.get('/reports.csv', requireLogin, async (req, res) => {
 
 // ---------- settings ----------
 router.get('/stock', requireLogin, async (req, res) => {
-  const [products, stock] = await Promise.all([ledger.products(), ledger.stockSummary()]);
+  const [products, stock, lots] = await Promise.all([ledger.products(), ledger.stockSummary(), ledger.allLots()]);
+  products.forEach((p) => { p.lots = lots.filter((l) => l.product_id === p.id); });
   res.render('stock', { title: 'المخزن', products, stock, message: req.query.saved ? 'saved' : null, error: null });
 });
 

@@ -134,6 +134,27 @@ async function req(pathname, opts = {}) {
   const shot = await fetch(base + '/img/azaz/image-7019ad2b.jpg');
   check('azaz image served', shot.status === 200 && (shot.headers.get('content-type') || '').startsWith('image/'));
 
+  // ---- lot cost: FIFO من دفعات الشراء ----
+  const newProd = await req('/stock', { method: 'POST', form: { name: 'برفان دفعات', category: 'فواحات', unit: 'قطعة' } });
+  check('lot test product created', newProd.status === 302);
+  const stockHtml = (await req('/stock')).text;
+  const ids = (stockHtml.match(/stock\/(\d+)\/move/g) || []).map((m) => Number(m.match(/\d+/)[0]));
+  const prodId = Math.max.apply(null, ids);
+
+  const buy1 = await req('/entries', { method: 'POST', form: { kind: 'purchase', amount: '1000', entry_date: '2026-12-11', method: 'cash', product_id: String(prodId), qty: '10' } });
+  check('first purchase saves', buy1.status === 302);
+  const buy2 = await req('/entries', { method: 'POST', form: { kind: 'purchase', amount: '1200', entry_date: '2026-12-12', method: 'cash', product_id: String(prodId), qty: '10' } });
+  check('second purchase saves', buy2.status === 302);
+  const lotSale = await req('/entries', { method: 'POST', form: { kind: 'sale', amount: '1800', entry_date: '2026-12-12', method: 'cash', paid: 'on', customer_name: 'تست الدفعات', product_id: String(prodId), qty: '15' } });
+  check('sale of 15 saves', lotSale.status === 302);
+
+  const saleId = JSON.parse((await req('/api/entries?limit=1', { headers: { authorization: 'Bearer test-token' } })).text).entries[0].id;
+  const salePage = await req(`/entries/${saleId}`);
+  check('sale shows which purchase it came from', salePage.text.includes('من أي شراء'));
+  check('cost frozen at FIFO average 106.67', salePage.text.includes('106.67'), 'no 106.67 on the entry page');
+  const stockAfter = await req('/stock');
+  check('stock lists purchase lots', stockAfter.text.includes('دفعات الشراء'));
+
   const failed = results.filter((r) => !r.ok);
   console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
   srv.kill();

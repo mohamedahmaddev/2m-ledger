@@ -30,6 +30,15 @@
       <% if (entry.kind === 'sale') { %><li><span>الحالة</span><b><%= entry.paid ? 'اتدفع خلاص' : 'آجل على العميل' %></b></li><% } %>
       <% if (entry.created_at_label) { %><li><span>اتسجلت</span><b><%= entry.created_at_label %></b></li><% } %>
     </ul>
+    <% if (lots && lots.length) { %>
+      <p class="field-label" style="margin-top:14px">من أي شراء</p>
+      <ul class="kv">
+        <% lots.forEach(function (l) { %>
+          <li><span><%= l.received_at_label %></span><b><%= l.qty %> × <%= egp(l.unit_cost) %></b></li>
+        <% }) %>
+        <li><span>التكلفة المحسوبة للوحدة</span><b><%= egp(entry.unit_cost) %></b></li>
+      </ul>
+    <% } %>
     <p class="field-label" style="margin-top:14px">الوصف</p>
     <p class="note-full"><%= entry.note || 'مفيش وصف.' %></p>
   </section>
