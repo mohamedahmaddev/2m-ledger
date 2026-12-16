@@ -405,6 +405,63 @@ async function allocateLots(productId, qty) {
   return { picked, remaining: Number(need.toFixed(3)) };
 }
 
+// بيسحب كمية صنف من دفعات الشراء ويسجل السحب على الحركة
+async function takeFromLots(entryId, productId, qty) {
+  const alloc = await allocateLots(productId, qty);
+  const allocations = alloc.picked;
+  if (alloc.remaining > 0) {
+    const pr = await db.query('select unit_cost from products where id = $1', [productId]);
+    allocations.push({ lot_id: null, qty: alloc.remaining, unit_cost: Number(((pr.rows[0] || {}).unit_cost) || 0) });
+  }
+  for (const a of allocations) {
+    await db.query('insert into sale_lot_allocations (sale_entry_id, lot_id, qty, unit_cost) values ($1,$2,$3,$4)',
+      [entryId, a.lot_id, a.qty, a.unit_cost]);
+    if (a.lot_id) await db.query('update purchase_lots set qty_left = greatest(0, qty_left - $2) where id = $1', [a.lot_id, a.qty]);
+  }
+  return allocations;
+}
+
+// بيرجّع اللي الحركة سحبته من الدفعات (من غير ما يمسح السطور، عشان الرجوع من السلة يلاقيها)
+async function releaseLots(entryId) {
+  const allocs = await db.query('select lot_id, qty from sale_lot_allocations where sale_entry_id = $1 and released_at is null', [entryId]);
+  for (const a of allocs.rows) {
+    if (a.lot_id) await db.query('update purchase_lots set qty_left = qty_left + $2 where id = $1', [a.lot_id, a.qty]);
+  }
+  await db.query('update sale_lot_allocations set released_at = now() where sale_entry_id = $1 and released_at is null', [entryId]);
+}
+
+// عكس releaseLots: الحركة رجعت من السلة فبتاخد الدفعات تاني
+async function reconsumeLots(entryId) {
+  const allocs = await db.query('select lot_id, qty from sale_lot_allocations where sale_entry_id = $1 and released_at is not null', [entryId]);
+  for (const a of allocs.rows) {
+    if (a.lot_id) await db.query('update purchase_lots set qty_left = greatest(0, qty_left - $2) where id = $1', [a.lot_id, a.qty]);
+  }
+  await db.query('update sale_lot_allocations set released_at = null where sale_entry_id = $1 and released_at is not null', [entryId]);
+}
+
+// دفعة شراء لسطر
+async function addPurchaseLot(entryId, productId, qty, amount, date) {
+  const q = Number(qty) || 0;
+  if (!productId || !(q > 0)) return;
+  const unit = Number(amount) > 0 ? Math.round((Number(amount) / q) * 100) / 100 : 0;
+  await db.query(`insert into purchase_lots (entry_id, product_id, qty_in, qty_left, unit_cost, received_at)
+                  values ($1,$2,$3,$3,$4,$5)`, [entryId, productId, q, unit, date]);
+}
+
+// دفعات الحركة اللي لسه محدش سحب منها حاجة
+async function removePurchaseLots(entryId) {
+  await db.query('delete from purchase_lots where entry_id = $1 and qty_left = qty_in', [entryId]);
+}
+
+// الأسطر اللي بتتحرك في المخزن للحركة: السطر المفرد + أسطر الأصناف
+async function stockLinesOf(entry) {
+  const out = [];
+  if (entry.product_id && Number(entry.qty) > 0) out.push({ product_id: Number(entry.product_id), qty: Number(entry.qty) });
+  const items = (await db.query('select product_id, qty from entry_items where entry_id = $1', [entry.id])).rows;
+  for (const it of items) if (it.product_id && Number(it.qty) > 0) out.push({ product_id: Number(it.product_id), qty: Number(it.qty) });
+  return out;
+}
+
 async function addEntry(input, user) {
   const { entry_date, kind, amount, method, customer_name, customer_id, partner_id, paid, note, category, source, product_id, qty, settles_entry_id, loan_target_id, held_outside, from_partner_hand } = input;
   const items = cleanItems(input.items, String(note || '').trim() || String(category || '').trim());
@@ -448,6 +505,7 @@ async function addEntry(input, user) {
     saleCost = Math.round((total / q) * 100) / 100;
   }
 
+
   const r = await db.query(`
     insert into entries (entry_date, kind, amount, method, customer_id, partner_id, paid, paid_amount, note, category, source, created_by, product_id, qty, unit_cost, settles_entry_id, loan_target_id, held_outside, from_partner_hand)
     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,
@@ -484,8 +542,10 @@ async function addEntry(input, user) {
           `update products set qty = qty + $2,
              unit_cost = case when $2 > 0 then round($3::numeric / $2, 2) else unit_cost end
            where id = $1`, [linked, it.qty, it.amount]);
+        await addPurchaseLot(entryId, linked, it.qty, it.amount, date);
       } else {
         await db.query('update products set qty = greatest(0, qty - $2) where id = $1', [linked, it.qty]);
+        if (kind === 'sale' || kind === 'goods_taken') await takeFromLots(entryId, linked, it.qty);
       }
     }
   }
@@ -553,19 +613,19 @@ async function deleteMix(id) {
 }
 
 async function deleteEntry(id, user) {
-  const r0 = await db.query('select id, kind, product_id, qty from entries where id = $1 and deleted_at is null', [id]);
+  const r0 = await db.query('select id, kind, product_id, qty, stock_returned from entries where id = $1 and deleted_at is null', [id]);
   const e0 = r0.rows[0];
   if (e0) {
-    if (e0.kind === 'sale') {
-      // الحركة الملغية بترجّع اللي سحبته من الدفعات
-      const allocs = await db.query('select lot_id, qty from sale_lot_allocations where sale_entry_id = $1', [id]);
-      for (const a of allocs.rows) {
-        if (a.lot_id) await db.query('update purchase_lots set qty_left = qty_left + $2 where id = $1', [a.lot_id, a.qty]);
+    if (e0.kind === 'sale' || e0.kind === 'goods_taken') {
+      // الحركة الملغية بترجّع الكمية للمخزن وبترجّع اللي سحبته من الدفعات
+      for (const l of await stockLinesOf(e0)) {
+        await db.query('update products set qty = qty + $2 where id = $1', [l.product_id, l.qty]);
       }
-      await db.query('delete from sale_lot_allocations where sale_entry_id = $1', [id]);
+      await releaseLots(id);
+      await db.query('update entries set stock_returned = true where id = $1', [id]);
     } else if (e0.kind === 'purchase') {
       // دفعة الشراء تتشال بس لو مفيش بيع سحب منها
-      await db.query('delete from purchase_lots where entry_id = $1 and qty_left = qty_in', [id]);
+      await removePurchaseLots(id);
     }
   }
   await db.query('update entries set deleted_at = now(), deleted_by = $2 where id = $1 and deleted_at is null',
@@ -717,7 +777,7 @@ async function updateEntry(id, input) {
 // بيشيل أثر المخزن القديم، وبيحط الجديد، وبيظبط مبلغ الحركة والمدفوع.
 // المبلغ: اللي اتدفع فعلاً لو اتبعت، وإلا مجموع الأصناف.
 async function replaceItems(entryId, rawItems, opts) {
-  const e = (await db.query('select id, kind, amount, paid_amount, paid from live_entries where id = $1', [entryId])).rows[0];
+  const e = (await db.query("select id, kind, amount, paid_amount, paid, to_char(entry_date, 'YYYY-MM-DD') as entry_date from live_entries where id = $1", [entryId])).rows[0];
   if (!e) throw new Error('الحركة دي مش موجودة');
   const kind = e.kind;
   if (kind !== 'sale' && kind !== 'purchase' && kind !== 'goods_taken') throw new Error('تعديل الأصناف متاح للبيع والشراء بس');
@@ -725,7 +785,7 @@ async function replaceItems(entryId, rawItems, opts) {
   if (!items.length) throw new Error('لازم صنف واحد على الأقل');
   const itemsSum = Math.round(items.reduce((a, it) => a + it.amount, 0) * 100) / 100;
 
-  // ١) نشيل أثر المخزن القديم
+  // ١) نشيل أثر المخزن القديم (وكمان الدفعات)
   const old = (await db.query('select product_id, qty from entry_items where entry_id = $1', [entryId])).rows;
   for (const o of old) {
     const q = Number(o.qty) || 0;
@@ -733,6 +793,8 @@ async function replaceItems(entryId, rawItems, opts) {
     if (kind === 'purchase') await db.query('update products set qty = greatest(0, qty - $2) where id = $1', [o.product_id, q]);
     else await db.query('update products set qty = qty + $2 where id = $1', [o.product_id, q]);
   }
+  if (kind === 'purchase') await removePurchaseLots(entryId);
+  else await releaseLots(entryId);
 
   // ٢) الأصناف الجديدة + أثرها على المخزن
   await db.query('delete from entry_items where entry_id = $1', [entryId]);
@@ -749,8 +811,10 @@ async function replaceItems(entryId, rawItems, opts) {
       await db.query(`update products set qty = qty + $2,
           unit_cost = case when $2::numeric > 0 and $3::numeric > 0 then round($3::numeric / $2::numeric, 2) else unit_cost end
         where id = $1`, [linked, it.qty, it.amount]);
+      await addPurchaseLot(entryId, linked, it.qty, it.amount, e.entry_date);
     } else {
       await db.query('update products set qty = greatest(0, qty - $2) where id = $1', [linked, it.qty]);
+      await takeFromLots(entryId, linked, it.qty);
     }
   }
 
@@ -770,6 +834,16 @@ async function replaceItems(entryId, rawItems, opts) {
 }
 
 async function restoreEntry(id) {
+  const r0 = await db.query('select id, kind, product_id, qty, stock_returned from entries where id = $1 and deleted_at is not null', [id]);
+  const e0 = r0.rows[0];
+  if (e0 && e0.stock_returned && (e0.kind === 'sale' || e0.kind === 'goods_taken')) {
+    // الحركة رجعت من السلة: الكمية تتخصم تاني والدفعات تتاخد تاني — عشان مايتضاعفش
+    for (const l of await stockLinesOf(e0)) {
+      await db.query('update products set qty = greatest(0, qty - $2) where id = $1', [l.product_id, l.qty]);
+    }
+    await reconsumeLots(id);
+    await db.query('update entries set stock_returned = false where id = $1', [id]);
+  }
   await db.query('update entries set deleted_at = null, deleted_by = null where id = $1', [id]);
 }
 

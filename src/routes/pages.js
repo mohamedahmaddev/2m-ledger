@@ -205,9 +205,11 @@ router.get('/entries/:id', requireLogin, async (req, res) => {
   };
   const mixCost = Math.round(mixes.reduce((a, m) => a + m.cost, 0) * 100) / 100;
   const lots = row.kind === 'sale' ? await ledger.entryLots(id) : [];
+  const lotsQty = lots.reduce((a, l) => a + l.qty, 0);
+  const lotsAvg = lotsQty > 0 ? Math.round((lots.reduce((a, l) => a + l.qty * l.unit_cost, 0) / lotsQty) * 100) / 100 : null;
   const itemsEditable = row.kind === 'sale' || row.kind === 'purchase' || row.kind === 'goods_taken';
   const products = itemsEditable ? await ledger.products() : [];
-  res.render('entry', { title: entry.kindLabel, entry, items, lots, payments, mixes, mixCost, products, itemsEditable, saved: req.query.saved === '1', mixSaved: req.query.mix === '1', itemsSaved: req.query.items === '1', itemsError: req.query.itemserr ? String(req.query.itemserr) : null });
+  res.render('entry', { title: entry.kindLabel, entry, items, lots, lotsAvg, payments, mixes, mixCost, products, itemsEditable, saved: req.query.saved === '1', mixSaved: req.query.mix === '1', itemsSaved: req.query.items === '1', itemsError: req.query.itemserr ? String(req.query.itemserr) : null });
 });
 
 // ---------- فاتورة الحركة ----------

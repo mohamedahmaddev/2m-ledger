@@ -269,7 +269,7 @@
         <% lots.forEach(function (l) { %>
           <li><span><%= l.received_at_label %></span><b><%= l.qty %> × <%= egp(l.unit_cost) %></b></li>
         <% }) %>
-        <li><span>التكلفة المحسوبة للوحدة</span><b><%= egp(entry.unit_cost) %></b></li>
+        <li><span>التكلفة المحسوبة للوحدة</span><b><%= egp(Number(entry.unit_cost) > 0 ? entry.unit_cost : (typeof lotsAvg !== 'undefined' && lotsAvg !== null ? lotsAvg : 0)) %></b></li>
       </ul>
     <% } %>
     <p class="field-label" style="margin-top:14px">الوصف</p>

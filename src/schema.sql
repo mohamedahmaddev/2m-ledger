@@ -189,3 +189,7 @@ select null, p.id, p.qty, p.qty, p.unit_cost, current_date
 from products p
 where p.qty > 0 and p.active
   and not exists (select 1 from purchase_lots l where l.product_id = p.id);
+
+-- تعديلات دفعات الشراء: حركة اتلغت وكمياتها رجعت للمخزن، والدفعات اللي اترجعت
+alter table entries add column if not exists stock_returned boolean not null default false;
+alter table sale_lot_allocations add column if not exists released_at timestamptz;

@@ -171,11 +171,54 @@ async function req(pathname, opts = {}) {
   const stockAfterLots = await req('/stock');
   check('stock lists purchase lots', stockAfterLots.text.includes('دفعات الشراء'));
 
+  // ---- دفعات على أسطر الأصناف (شراء متعدد الأسطر + بيع متعدد الأسطر) ----
+  const mkMulti = await req('/stock', { method: 'POST', form: { name: 'صنف أسطر دفعات', category: 'فواحات', unit: 'قطعة' } });
+  const stockM = (await req('/stock')).text;
+  const mIds = (stockM.match(/stock\/(\d+)\/move/g) || []).map((m) => Number(m.match(/\d+/)[0]));
+  const mProd = Math.max.apply(null, mIds);
+  const qsMultiBuy = new URLSearchParams();
+  qsMultiBuy.append('kind', 'purchase'); qsMultiBuy.append('entry_date', '2026-12-10'); qsMultiBuy.append('method', 'cash');
+  qsMultiBuy.append('category', 'فواحات'); qsMultiBuy.append('note', 'شراء أسطر دفعات');
+  qsMultiBuy.append('item_name', 'صنف أسطر دفعات'); qsMultiBuy.append('item_qty', '10'); qsMultiBuy.append('item_price', '10');
+  qsMultiBuy.append('item_product_id', String(mProd)); qsMultiBuy.append('item_link', '1'); qsMultiBuy.append('item_new_stock', '');
+  const mBuy1 = await req('/entries', { method: 'POST', form: qsMultiBuy.toString() });
+  qsMultiBuy.set('entry_date', '2026-12-11'); qsMultiBuy.set('item_price', '12');
+  const mBuy2 = await req('/entries', { method: 'POST', form: qsMultiBuy.toString() });
+  check('two item-line purchases save', mBuy1.status === 302 && mBuy2.status === 302, mBuy1.status + '/' + mBuy2.status);
+  const stockLots = (await req('/stock')).text;
+  check('item-line purchases create a lot each', /صنف أسطر دفعات[\s\S]{0,1400}?دفعات الشراء \(2\)/.test(stockLots), 'two lots expected');
+
+  const qsMultiSale = new URLSearchParams();
+  qsMultiSale.append('kind', 'sale'); qsMultiSale.append('entry_date', '2026-12-12'); qsMultiSale.append('method', 'cash');
+  qsMultiSale.append('note', 'بيع أسطر دفعات'); qsMultiSale.append('customer_name', 'تست الأسطر'); qsMultiSale.append('paid_amount', '500');
+  qsMultiSale.append('item_name', 'صنف أسطر دفعات'); qsMultiSale.append('item_qty', '15'); qsMultiSale.append('item_price', '30');
+  qsMultiSale.append('item_product_id', String(mProd)); qsMultiSale.append('item_link', '1'); qsMultiSale.append('item_new_stock', '');
+  const mSale = await req('/entries', { method: 'POST', form: qsMultiSale.toString() });
+  check('an item-line sale saves', mSale.status === 302, mSale.status);
+  const mSaleRow = JSON.parse((await req('/api/entries?limit=1', { headers: { authorization: 'Bearer test-token' } })).text).entries[0];
+  const mSalePage = await req(`/entries/${mSaleRow.id}`);
+  check('an item-line sale draws from both lots', mSalePage.text.includes('من أي شراء') && /10 × 10[\s\S]{0,200}?5 × 12/.test(mSalePage.text), 'expected 10 @10 and 5 @12');
+  check('the item-line sale freezes the FIFO average 10.67', mSalePage.text.includes('10.67'), 'average of 10@10 + 5@12');
+  const stockAfterMSale = await req('/stock');
+  check('the lots left after the item-line sale are right', /صنف أسطر دفعات[\s\S]{0,1400}?0 × 10[\s\S]{0,200}?5 × 12/.test(stockAfterMSale.text), 'first lot empty, second has 5');
+
+  // حذف بيعة أسطر: الكمية ترجع للمخزن
+  const delMSale = await req(`/entries/${mSaleRow.id}/delete`, { method: 'POST', form: {} });
+  const stockAfterDel = await req('/stock');
+  check('deleting an item-line sale returns the quantity', delMSale.status === 302 && /صنف أسطر دفعات[\s\S]{0,400}?فاضل<\/span><b>20/.test(stockAfterDel.text), 'stock back to 20');
+  check('deleting it returns the lots too', /صنف أسطر دفعات[\s\S]{0,1400}?10 × 10[\s\S]{0,200}?10 × 12/.test(stockAfterDel.text), 'both lots full again');
+
+  // الرجوع من السلة ما يضاعفش
+  const restoreMSale = await req(`/trash/${mSaleRow.id}/restore`, { method: 'POST', form: {} });
+  const stockAfterRestore = await req('/stock');
+  check('restoring from the trash does not double the stock', restoreMSale.status === 302 && /صنف أسطر دفعات[\s\S]{0,400}?فاضل<\/span><b>5/.test(stockAfterRestore.text), 'stock back to 5, not 35');
+  check('restoring takes the lots again', /صنف أسطر دفعات[\s\S]{0,1400}?0 × 10[\s\S]{0,200}?5 × 12/.test(stockAfterRestore.text), 'lots consumed again');
+  await req(`/entries/${mSaleRow.id}/delete`, { method: 'POST', form: {} });
+
   const delSale = await req(`/entries/${saleId}/delete`, { method: 'POST', form: {} });
   const stockAfterDelete = await req('/stock');
   check('deleting the sale puts the lots back', delSale.status === 302 && /برفان دفعات[\s\S]{0,1200}?10 × 100[\s\S]{0,200}?10 × 120/.test(stockAfterDelete.text), 'both lots back to 10');
-  // ملاحظة: حذف بيعة مش بيرجّع الكمية لـ products.qty — سلوك قديم، مش من دفعات الشراء
-  check('deleting a sale leaves products.qty reduced (known gap)', /برفان دفعات[\s\S]{0,400}?فاضل<\/span><b>5/.test(stockAfterDelete.text), 'qty still 5 after the sale of 15 was deleted');
+  check('deleting a sale gives the quantity back to the stock', /برفان دفعات[\s\S]{0,400}?فاضل<\/span><b>20/.test(stockAfterDelete.text), 'qty back to 20 after the sale of 15 was deleted');
 
 
   // ---------- الفواتير ----------
