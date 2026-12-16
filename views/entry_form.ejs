@@ -12,7 +12,7 @@
     <div class="field">
       <span class="field-label">النوع</span>
       <div class="chips pick">
-        <% ['sale','collection','purchase','expense','deposit','withdrawal'].forEach(function (k) { %>
+        <% ['sale','collection','purchase','expense','deposit','withdrawal','opening'].forEach(function (k) { %>
         <label class="chip <%= values.kind === k ? 'on' : '' %>">
           <input type="radio" name="kind" value="<%= k %>" <%= values.kind === k ? 'checked' : '' %>>
           <%= KINDS[k].label %>
@@ -21,8 +21,34 @@
       </div>
     </div>
 
+    <div class="field" data-when="sale purchase">
+      <span class="field-label">الأصناف <small class="muted" id="itemsCount"></small></span>
+      <div class="items-head"><span>الصنف</span><span>الكمية</span><span>سعر الوحدة</span><span>الإجمالي</span><span></span></div>
+      <div class="items" id="items">
+        <% var rowsIn = (values.items && values.items.length) ? values.items : [{ name: '', qty: '', unit_price: '' }]; %>
+        <% rowsIn.forEach(function (it) { %>
+        <div class="item-row">
+          <input class="i-name" name="item_name" placeholder="اسم الصنف" autocomplete="off" value="<%= it.name || '' %>" list="stockList">
+          <input class="i-qty" name="item_qty" inputmode="decimal" placeholder="كمية" autocomplete="off" value="<%= it.qty && Number(it.qty) !== 1 ? it.qty : '' %>">
+          <input class="i-price" name="item_price" inputmode="decimal" placeholder="السعر" autocomplete="off" value="<%= it.unit_price || '' %>">
+          <span class="i-total">—</span>
+          <button type="button" class="i-del" aria-label="شيل الصنف">×</button>
+          <input type="hidden" class="i-prod" name="item_product_id" value="">
+          <input type="hidden" class="i-new" name="item_new_stock" value="">
+          <div class="stock-line" aria-live="polite"></div>
+        </div>
+        <% }) %>
+      </div>
+      <button type="button" class="btn sm add-item" id="addItem">+ صنف</button>
+      <datalist id="stockList">
+        <% (typeof products !== 'undefined' && products ? products : []).forEach(function (p) { %>
+        <option value="<%= p.name %>"><%= p.qty > 0 ? 'فاضل ' + p.qty : '' %></option>
+        <% }) %>
+      </datalist>
+    </div>
+
     <label class="field">
-      <span class="field-label">المبلغ (جنيه)</span>
+      <span class="field-label" id="amountLabel">المبلغ (جنيه)</span>
       <input class="amount-input" name="amount" inputmode="decimal" placeholder="0" autocomplete="off" required value="<%= values.amount || '' %>">
     </label>
 
@@ -39,25 +65,14 @@
       </datalist>
     </div>
 
-    <div class="field" data-when="sale purchase">
-      <span class="field-label">من المخزن (اختياري)</span>
-      <select name="product_id">
-        <option value="">بدون ربط بالمخزن</option>
-        <% (typeof products !== 'undefined' && products ? products : []).forEach(function (p) { %>
-        <option value="<%= p.id %>"><%= p.name %> (فاضل <%= p.qty %>)</option>
-        <% }) %>
-      </select>
+    <div class="field" data-when="sale" id="paidField">
+      <span class="field-label">المدفوع من العميل (جنيه)</span>
+      <div class="paid-row">
+        <input name="paid_amount" id="paidAmount" inputmode="decimal" placeholder="0" autocomplete="off" value="<%= values.paid_amount !== undefined && values.paid_amount !== '' && values.paid_amount !== null ? values.paid_amount : '' %>">
+        <button type="button" class="btn sm" id="payAll">دفع الكل</button>
+      </div>
+      <div class="hint" id="remainLine"></div>
     </div>
-
-    <label class="field" data-when="sale purchase">
-      <span class="field-label">الكمية من الصنف ده</span>
-      <input name="qty" inputmode="decimal" placeholder="1" value="<%= values.qty || '' %>">
-    </label>
-
-    <label class="check" data-when="sale">
-      <input type="checkbox" name="paid" <%= values.paid ? 'checked' : '' %>>
-      <span>اتدفع خلاص (لو مش متعلم، يتحسب آجل على العميل)</span>
-    </label>
 
     <div class="field" data-when="purchase expense">
       <span class="field-label">دفعها مين؟ (الفلوس خرجت من فين؟)</span>
@@ -107,5 +122,6 @@
     <button class="btn primary wide" type="submit">سجّل الحركة</button>
   </form>
 </main>
+<script>window.STOCK_PRODUCTS = <%- JSON.stringify((typeof products !== 'undefined' && products ? products : []).map(function (p) { return { id: p.id, name: p.name, qty: Number(p.qty) || 0 }; })) %>;</script>
 <%- include('partials/nav') %>
 <%- include('partials/foot') %>

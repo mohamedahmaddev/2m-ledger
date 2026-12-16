@@ -30,19 +30,34 @@
       <% if (p.image) { %><img class="prod-img" src="<%= base %>/img/products/<%= p.image %>" alt="<%= p.name %>" loading="lazy"><% } %>
       <ul class="kv">
         <li><span>فاضل</span><b><%= p.qty %> <%= p.unit %></b></li>
-        <li><span>تكلفة الوحدة</span><b><%= egp(p.unit_cost) %></b></li>
+        <% if (p.code) { %><li><span>الكود</span><b class="muted"><%= p.code %></b></li><% } %>
+        <li><span>تكلفة الوحدة</span><b><%= egp(p.unit_cost) %><% if (p.cost_unverified) { %> <small class="muted">— غير مؤكدة</small><% } %></b></li>
+        <% if (p.price) { %><li><span>سعر البيع</span><b><%= egp(p.price) %></b></li><% } %>
+        <% if (p.price && p.unit_cost) { %><li><span>الهامش للوحدة</span><b class="<%= p.price - p.unit_cost >= 0 ? 'in' : 'out' %>"><%= egp(p.price - p.unit_cost) %> (<%= Math.round(((p.price - p.unit_cost) / p.price) * 100) %>%)</b></li><% } %>
         <li><span>قيمته</span><b class="in"><%= egp(p.value) %></b></li>
       </ul>
+      <% if (p.lots && p.lots.length) { %>
+      <details class="more">
+        <summary>دفعات الشراء (<%= p.lots.length %>)</summary>
+        <ul class="kv">
+          <% p.lots.forEach(function (l) { %>
+            <li><span><%= l.received_at_label %></span><b><%= l.qty_left %> × <%= egp(l.unit_cost) %></b></li>
+          <% }) %>
+        </ul>
+      </details>
+      <% } %>
       <form method="post" action="<%= base %>/stock/<%= p.id %>/move" class="inline-filter">
         <input name="qty" inputmode="decimal" placeholder="الكمية" required>
         <button class="btn sm" type="submit" name="dir" value="in">زود</button>
         <button class="btn sm" type="submit" name="dir" value="out">خصم</button>
       </form>
       <details class="more">
-        <summary>تعديل الاسم أو التكلفة</summary>
+        <summary>تعديل الاسم أو التكلفة أو سعر البيع</summary>
         <form method="post" action="<%= base %>/stock/<%= p.id %>/edit" class="form">
           <label class="field"><span class="field-label">الاسم</span><input name="name" value="<%= p.name %>"></label>
+          <label class="field"><span class="field-label">الكود</span><input name="code" value="<%= p.code || '' %>" placeholder="كود المورد"></label>
           <label class="field"><span class="field-label">تكلفة الوحدة</span><input name="unit_cost" inputmode="decimal" value="<%= p.unit_cost %>"></label>
+          <label class="field"><span class="field-label">سعر البيع</span><input name="price" inputmode="decimal" value="<%= p.price || '' %>" placeholder="0"></label>
           <button class="btn sm" type="submit">حفظ</button>
         </form>
       </details>
@@ -65,6 +80,10 @@
       <div class="grid2">
         <label class="field"><span class="field-label">الكمية</span><input name="qty" inputmode="decimal" placeholder="0"></label>
         <label class="field"><span class="field-label">تكلفة الوحدة</span><input name="unit_cost" inputmode="decimal" placeholder="0"></label>
+      </div>
+      <div class="grid2">
+        <label class="field"><span class="field-label">سعر البيع (اختياري)</span><input name="price" inputmode="decimal" placeholder="0"></label>
+        <label class="field"><span class="field-label">الكود (اختياري)</span><input name="code" placeholder="كود المورد"></label>
       </div>
       <button class="btn primary wide" type="submit">أضف الصنف</button>
     </form>

@@ -18,11 +18,12 @@
       <span class="label">فلوس عند ناس بره</span>
       <strong class="in"><%= egp(Math.max(0, summary.receivables)) %></strong>
       <small>بضاعة بالآجل لسه محدش دفعها</small>
+      <% if (summary.advances > 0) { %><small class="advnote">وفيه <%= egp(summary.advances) %> دفعة مقدمة من عميل — بضاعة لسه ماتسلمتش</small><% } %>
     </div>
     <div class="card stat">
-      <span class="label">سلف الشركاء</span>
-      <strong class="out"><%= egp(loansTotal) %></strong>
-      <small>المشروع مدين بيها وترجع</small>
+      <span class="label"><% if (netTotal < 0) { %>شركاء مدينين للمشروع<% } else { %>سلف الشركاء<% } %></span>
+      <strong class="<%= netTotal < 0 ? 'in' : 'out' %>"><%= egp(Math.abs(netTotal)) %></strong>
+      <small><% if (withdrawnTotal > 0) { %>الصافي بعد اللي خدوه · سلفة <%= egp(loansTotal) %> · خدوا <%= egp(withdrawnTotal) %><% if (depositedTotal > 0) { %> ورجّعوا <%= egp(depositedTotal) %><% } %><% } else { %>المشروع مدين بيها وترجع<% } %></small>
     </div>
   </div>
 
@@ -32,7 +33,7 @@
       <% partners.forEach(function (p) { %>
       <li>
         <span class="avatar"><%= p.name.trim().charAt(0) %></span>
-        <span class="grow"><b><%= p.name %></b><small>مساهمته <%= egp(p.contributed) %><% if (p.loans_owed > 0) { %> · سلفة <%= egp(p.loans_owed) %><% } %></small></span>
+        <span class="grow"><b><%= p.name %></b><small>مساهمته <%= egp(p.contributed) %><% if (p.loans_owed > 0) { %> · سلفة <%= egp(p.loans_owed) %><% } %> · الصافي <%= egp(p.net) %></small></span>
         <strong class="<%= p.loans_owed > 0 ? 'out' : 'in' %>"><%= egp(p.loans_owed > 0 ? p.loans_owed : p.contributed) %></strong>
       </li>
       <% }) %>
@@ -62,7 +63,7 @@
       <% recent.forEach(function (e) { %>
       <li>
         <span class="kind <%= e.tone %>"><%= e.kindLabel %></span>
-        <span class="grow"><b><%= e.customer_name || e.note || e.kindLabel %></b><small><%= arDate(e.entry_date) %><%= e.kind === 'sale' && !e.paid ? ' · آجل' : (METHODS[e.method] ? ' · ' + METHODS[e.method] : '') %></small></span>
+        <span class="grow"><b><%= e.customer_name || e.note || e.kindLabel %></b><small><%= arDate(e.entry_date) %><%= e.kind === 'sale' && !e.paid ? ' · آجل' : payerLabel(e) %></small></span>
         <strong class="<%= e.tone %>"><bdi dir="ltr"><%= (e.tone === 'in' ? '+' : '−') + egp(e.amount) %></bdi></strong>
       </li>
       <% }) %>

@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d0f">
+<title><%= title %> · 2M</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #e9edf3; color: #141414;
+    font-family: 'Cairo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  /* الألوان لازم تطلع في الطباعة زي الشاشة: الهيدر الأسود، الخط الدهبي، والأختام.
+     لازم على كل عنصر شايل لون، مش على body بس. */
+  html, body, .sheet, .sheet *, .toolbar, .toolbar * {
+    -webkit-print-color-adjust: exact; color-adjust: exact; print-color-adjust: exact;
+  }
+  /* شريط الأوامر — مش بيطلع في الطباعة */
+  .toolbar {
+    position: sticky; top: 0; z-index: 5;
+    display: flex; gap: 10px; justify-content: center; align-items: center;
+    padding: 12px; background: #0b0d0f;
+  }
+  .tbtn {
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 12px; padding: 10px 18px; font-family: inherit; font-size: 14px; font-weight: 700;
+    text-decoration: none; cursor: pointer; border: 1px solid rgba(217, 180, 92, .45);
+    background: #1a1f26; color: #f2efe6;
+  }
+  .tbtn.primary { background: linear-gradient(145deg, #e5c374, #c39c42); color: #1a1508; border-color: rgba(217, 180, 92, .6); }
+  .hint { color: #b6bdc7; font-size: 12px; line-height: 1.7; text-align: center; }
+  .hint b { color: #e8c874; }
+
+  .sheet {
+    width: 210mm; min-height: 297mm; margin: 18px auto 40px; background: #fff;
+    box-shadow: 0 12px 44px rgba(12, 20, 40, .22); position: relative;
+    display: flex; flex-direction: column;
+  }
+  /* العلامة المائية: شعار 2M ورا كل ورقة. خفيفة جدًا عشان النص والإجماليات
+     وبوكس العميل يفضلوا مقروئين، وبتتكرر على كل صفحة لأنها جوه الورقة نفسها. */
+  .wm {
+    position: absolute; inset: 0; z-index: 0; opacity: var(--wm, .18);
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: none; user-select: none; overflow: hidden;
+  }
+  .wm-logo { width: 120mm; height: auto; display: block; }
+  /* المحتوى فوق العلامة المائية */
+  .sheet > header, .sheet > main, .sheet > footer { position: relative; z-index: 1; }
+  header { background: #0d0d0f; color: #fff; padding: 9mm 14mm 8mm; position: relative; }
+  header .bar { position: absolute; inset-inline: 0; bottom: 0; height: 1.6mm;
+               background: linear-gradient(90deg, #7d6118, #e8c874, #7d6118); }
+  .hrow { display: flex; align-items: flex-start; justify-content: space-between; }
+  .brand { font-size: 23pt; font-weight: 800; color: #e8c874; letter-spacing: 3px; line-height: 1; }
+  .tagline { color: #cfcfcf; font-size: 8.5pt; margin-top: 1.6mm; letter-spacing: .5px; }
+  .doctype { text-align: left; }
+  .doctype .ar { font-size: 13pt; font-weight: 700; color: #fff; }
+  .doctype .en { font-size: 8pt; color: #b9b9b9; letter-spacing: 2px; margin-top: 1mm; }
+  /* مساحة تحت المحتوى بحجم الفوتر، عشان الفوتر ميجيش فوق أي سطر مهما كترت الأصناف */
+  main { padding: 8mm 14mm 5mm; flex: 1 1 auto; }
+  .meta { display: flex; gap: 6mm; }
+  .card-m { flex: 1; border: .35mm solid #e2dcc9; border-radius: 3mm; padding: 3.4mm 4.5mm; }
+  .card-m .k { font-size: 8pt; color: #8a8a8a; }
+  .card-m .v { font-size: 11pt; font-weight: 700; margin-top: 1mm; }
+  .card-m .v.num { font-variant-numeric: tabular-nums; letter-spacing: .5px; direction: ltr; text-align: right; }
+  .card-m .ph { display: block; font-size: 9pt; font-weight: 600; color: #6b6b6b; margin-top: 1.4mm; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6mm; }
+  thead th { background: #f6f2e6; color: #5c4a12; font-size: 8.6pt; font-weight: 700;
+             padding: 2.4mm 3.5mm; text-align: right; border-bottom: .4mm solid #e2dcc9; }
+  tbody td { padding: 3mm 3.5mm; font-size: 10pt; border-bottom: .3mm solid #eee; vertical-align: middle; }
+  td.num, th.num { text-align: left; font-variant-numeric: tabular-nums; }
+  .item-name { font-weight: 700; line-height: 1.6; }
+  .item-sub { color: #777; font-size: 9pt; margin-top: 1.2mm; }
+  .totals { margin-top: 5mm; display: flex; justify-content: flex-start; }
+  .tbox { width: 92mm; border: .4mm solid #e2dcc9; border-radius: 3mm; overflow: hidden; }
+  .trow { display: flex; justify-content: space-between; padding: 2.4mm 5mm; font-size: 10pt; color: #444; }
+  .trow + .trow { border-top: .3mm solid #efeade; }
+  .trow.grand { background: #0d0d0f; color: #fff; font-size: 12pt; font-weight: 700; padding: 3.2mm 5mm; }
+  .trow.grand .amt { color: #e8c874; }
+  .amt { font-variant-numeric: tabular-nums; }
+  .inv-note { margin-top: 5mm; font-size: 9.5pt; color: #555; line-height: 1.8; }
+  .pricehint { margin-top: 3.5mm; font-size: 8.5pt; color: #7a6a3a; }
+  .paid { margin-top: 5mm; display: flex; align-items: center; gap: 4mm; flex-wrap: wrap; }
+  .stamp { border: .5mm solid #1c7a3e; color: #1c7a3e; border-radius: 2mm; padding: 2.4mm 5mm; font-size: 10pt; font-weight: 700; }
+  .stamp.due { border-color: #a8641b; color: #a8641b; }
+  .payline { font-size: 9.5pt; color: #555; line-height: 1.9; }
+  .pays { margin-top: 6mm; }
+  .pays-h { font-size: 9.5pt; font-weight: 700; color: #8a6d1f; margin-bottom: 2mm; }
+  .pays table { font-size: 9pt; }
+  .signs { display: flex; gap: 22mm; margin: 0 0 4mm; }
+  .pageno { text-align: center; font-size: 8.5pt; color: #8a8a8a; margin-top: 2.5mm; letter-spacing: .3px; }
+  .contacts { display: flex; gap: 10mm; justify-content: center; align-items: center; margin-top: 2.6mm;
+              font-size: 9pt; color: #4a4a4a; flex-wrap: wrap; }
+  .contacts .c { display: inline-flex; align-items: baseline; gap: 2mm; }
+  .contacts .c b { color: #1a1a1a; font-weight: 700; }
+  .contacts .c .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; letter-spacing: .4px; }
+  .contacts .dot { color: #c9c2ad; }
+  .sign { width: 62mm; }
+  .sign .line { border-bottom: .35mm solid #cfc7b2; height: 7mm; }
+  .sign .lbl { font-size: 9pt; color: #8a8a8a; margin-top: 2mm; text-align: center; }
+  .note { margin-top: 4mm; font-size: 8pt; color: #9a9a9a; }
+  footer { padding: 0 14mm 8mm; margin-top: auto; }
+  .footrow { border-top: .35mm solid #e2dcc9; padding-top: 2.6mm;
+             display: flex; justify-content: space-between; align-items: flex-end; }
+  footer .thx { font-size: 10.5pt; font-weight: 700; }
+  footer .slog { font-size: 9pt; color: #8a6d1f; margin-top: 1.5mm; }
+  footer .brandmini { font-size: 16pt; font-weight: 800; color: #d8d8d8; letter-spacing: 2px; }
+
+  /* لوحة تسجيل الدفعة: على الشاشة بس، مش جزء من الورقة */
+  .paybox {
+    max-width: 720px; margin: 12px auto 0; background: #fff; border: 1px solid #d8dee7;
+    border-radius: 14px; padding: 14px 16px; font-size: 13px;
+  }
+  .paybox-h { font-weight: 700; margin-bottom: 10px; }
+  .paybox-h b { color: #8a6d1f; }
+  .paybox-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .paybox-row input, .paybox-row select {
+    flex: 1 1 120px; min-width: 0; font-family: inherit; font-size: 14px; padding: 10px 12px;
+    border: 1px solid #cfd7e2; border-radius: 10px; background: #f8fafc; color: #141414;
+  }
+  .paybox-row input[name="amount"] { flex: 1 1 140px; font-weight: 700; }
+  .paybox-note { margin-top: 8px; display: flex; }
+  .paybox-note input {
+    flex: 1; font-family: inherit; font-size: 13px; padding: 9px 12px;
+    border: 1px solid #cfd7e2; border-radius: 10px; background: #f8fafc; color: #141414;
+  }
+  .payhint { color: #7a8390; font-size: 11.5px; margin-top: 8px; line-height: 1.7; }
+  .notice {
+    max-width: 720px; margin: 12px auto 0; border-radius: 12px; padding: 10px 14px;
+    font-size: 13px; font-weight: 700;
+  }
+  .notice.ok { background: #e8f6ec; border: 1px solid #9dd3ad; color: #1c7a3e; }
+  .notice.bad { background: #fdecea; border: 1px solid #f0b3ad; color: #a3281c; }
+
+  /* على الموبايل بنصغّر ورقة A4 نفسها بدل ما نكسر تنسيقها،
+     فاللي بيشوفه على الشاشة هو نفس اللي هيطلع في الطباعة */
+  @media screen and (max-width: 480px) {
+    .paybox-row .tbtn { flex: 1 0 100%; }
+    .sheet { zoom: .44; margin: 8px auto; }
+    .toolbar { padding: 10px; flex-wrap: wrap; }
+    .hint { flex: 1 0 100%; font-size: 11px; }
+  }
+  @media screen and (min-width: 481px) and (max-width: 900px) {
+    .sheet { zoom: .72; margin: 12px auto; }
+    .toolbar { padding: 10px; flex-wrap: wrap; }
+    .hint { flex: 1 0 100%; font-size: 11px; }
+  }
+  /* كثافة الورقة: كل ما الأسطر تزيد، الصفوف والمسافات بتضيق بدل ما الفاتورة تتكسر لصفحة تانية */
+  .sheet[data-d="b"] tbody td { padding: 3.6mm 4mm; font-size: 10pt; }
+  .sheet[data-d="b"] thead th { padding: 2.8mm 4mm; }
+  .sheet[data-d="b"] table { margin-top: 7mm; }
+  .sheet[data-d="b"] .trow { padding: 3mm 6mm; font-size: 10pt; }
+  .sheet[data-d="b"] .totals { margin-top: 6mm; }
+
+  .sheet[data-d="c"] main { padding-bottom: 6mm; }
+  .sheet[data-d="c"] tbody td { padding: 2.4mm 4mm; font-size: 9.5pt; line-height: 1.35; }
+  .sheet[data-d="c"] .item-name { line-height: 1.35; }
+  .sheet[data-d="c"] .item-sub { font-size: 8pt; margin-top: .8mm; }
+  .sheet[data-d="c"] thead th { padding: 2.2mm 4mm; font-size: 8.5pt; }
+  .sheet[data-d="c"] table { margin-top: 5.5mm; }
+  .sheet[data-d="c"] .trow { padding: 2.4mm 6mm; font-size: 9.5pt; }
+  .sheet[data-d="c"] .trow.grand { padding: 3.2mm 6mm; font-size: 11.5pt; }
+  .sheet[data-d="c"] .totals { margin-top: 4.5mm; }
+  .sheet[data-d="c"] .inv-note { margin-top: 3mm; font-size: 8.5pt; }
+  .sheet[data-d="c"] .paid { margin-top: 5mm; }
+  .sheet[data-d="c"] .pays { margin-top: 4mm; }
+  .sheet[data-d="c"] .signs { margin-bottom: 4mm; }
+
+  .sheet[data-d="d"] main { padding: 9mm 14mm 5mm; }
+  .sheet[data-d="d"] header { padding: 10mm 14mm 9mm; }
+  .sheet[data-d="d"] .brand { font-size: 24pt; }
+  .sheet[data-d="d"] tbody td { padding: 1.7mm 3.5mm; font-size: 8.8pt; line-height: 1.3; }
+  .sheet[data-d="d"] .item-name { line-height: 1.3; font-size: 9.2pt; }
+  .sheet[data-d="d"] thead th { padding: 1.8mm 3.5mm; font-size: 8pt; }
+  .sheet[data-d="d"] table { margin-top: 4mm; }
+  .sheet[data-d="d"] .meta .card-m { padding: 3mm 4mm; }
+  .sheet[data-d="d"] .card-m .v { font-size: 10pt; margin-top: 1mm; }
+  .sheet[data-d="d"] .trow { padding: 1.8mm 5mm; font-size: 8.8pt; }
+  .sheet[data-d="d"] .trow.grand { padding: 2.6mm 5mm; font-size: 10.5pt; }
+  .sheet[data-d="d"] .totals { margin-top: 3mm; }
+  .sheet[data-d="d"] .inv-note { margin-top: 2.5mm; font-size: 8pt; }
+  .sheet[data-d="d"] .paid { margin-top: 4mm; }
+  .sheet[data-d="d"] .pays { margin-top: 3mm; }
+  .sheet[data-d="d"] .signs { margin-bottom: 3mm; gap: 18mm; }
+  .sheet[data-d="d"] footer { padding-bottom: 8mm; }
+
+  .sheet[data-d="e"] main { padding: 7mm 12mm 4mm; }
+  .sheet[data-d="e"] header { padding: 7mm 12mm 6mm; }
+  .sheet[data-d="e"] .brand { font-size: 19pt; }
+  .sheet[data-d="e"] .tagline { margin-top: 1mm; font-size: 8pt; }
+  .sheet[data-d="e"] tbody td { padding: 1.1mm 3mm; font-size: 7.8pt; line-height: 1.22; }
+  .sheet[data-d="e"] .item-name { line-height: 1.22; font-size: 8.2pt; }
+  .sheet[data-d="e"] thead th { padding: 1.2mm 3mm; font-size: 7.4pt; }
+  .sheet[data-d="e"] table { margin-top: 3mm; }
+  .sheet[data-d="e"] .meta .card-m { padding: 2.2mm 3mm; }
+  .sheet[data-d="e"] .card-m .v { font-size: 9pt; margin-top: .6mm; }
+  .sheet[data-d="e"] .card-m .k { font-size: 7pt; }
+  .sheet[data-d="e"] .trow { padding: 1.2mm 4mm; font-size: 8pt; }
+  .sheet[data-d="e"] .trow.grand { padding: 2mm 4mm; font-size: 9.5pt; }
+  .sheet[data-d="e"] .totals { margin-top: 2mm; }
+  .sheet[data-d="e"] .inv-note { margin-top: 2mm; font-size: 7.4pt; }
+  .sheet[data-d="e"] .paid { margin-top: 3mm; }
+  .sheet[data-d="e"] .pays { margin-top: 2mm; }
+  .sheet[data-d="e"] .pays table { font-size: 7.4pt; }
+  .sheet[data-d="e"] .signs { margin-bottom: 2mm; gap: 14mm; }
+  .sheet[data-d="e"] footer { padding-bottom: 6mm; }
+  .sheet[data-d="e"] footer .thx { font-size: 9pt; }
+
+  @media print {
+    body { background: #fff; }
+    .toolbar { display: none !important; }
+    html, body, .sheet, .sheet * {
+      -webkit-print-color-adjust: exact; color-adjust: exact; print-color-adjust: exact;
+    }
+    .sheet { width: 210mm; height: 297mm; min-height: 0; margin: 0; box-shadow: none;
+             zoom: var(--print-fit, 1); }
+    .note { margin-top: 4mm; }
+    .signs { margin-bottom: 4mm; }
+    tr, .totals, .paid, .pays, .inv-note, .signs { page-break-inside: avoid; break-inside: avoid; }
+    .no-print { display: none !important; }
+    .sheet { page-break-after: always; break-after: page; }
+    .sheet.page-last { page-break-after: auto; break-after: auto; }
+  }
+</style>
+</head>
+<body data-invno="<%= inv.no %>">
+<div class="toolbar">
+  <a class="tbtn" href="<%= base %>/entries/<%= entry.id %>">رجوع للحركة</a>
+  <button class="tbtn primary" type="button" onclick="window.print()">اطبع الفاتورة</button>
+  <span class="hint">في نافذة الطباعة اختار <b>Color</b> عشان الألوان تطلع زي الشاشة، واقفل الهيدر والفوتر بتوع المتصفح.</span>
+</div>
+
+<%
+  var lines = items.length + (payments && payments.length ? payments.length : 0);
+  var dens = lines <= 6 ? 'a' : lines <= 10 ? 'b' : lines <= 15 ? 'c' : lines <= 22 ? 'd' : 'e';
+%>
+<div class="sheet" data-d="<%= dens %>">
+  <div class="wm" aria-hidden="true"><img class="wm-logo" src="<%= base %>/img/logo-2m-wm.png" alt=""></div>
+  <header>
+    <div class="hrow">
+      <div>
+        <div class="brand">2M</div>
+        <div class="tagline">للعطور الفاخرة</div>
+      </div>
+      <div class="doctype">
+        <div class="ar">فاتورة بيع</div>
+        <div class="en">SALES INVOICE</div>
+      </div>
+    </div>
+    <div class="bar"></div>
+  </header>
+
+  <main>
+    <div class="meta">
+      <div class="card-m">
+        <div class="k">رقم الفاتورة</div>
+        <div class="v num"><%= inv.no %></div>
+      </div>
+      <div class="card-m">
+        <div class="k">التاريخ</div>
+        <div class="v"><%= arDate(entry.entry_date) %></div>
+      </div>
+      <div class="card-m">
+        <div class="k">العميل</div>
+        <div class="v"><%= customer %>
+          <% if (customerPhone) { %><span class="ph"><bdi dir="ltr"><%= customerPhone %></bdi></span><% } %>
+        </div>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:52%">الصنف</th>
+          <th class="num" style="width:14%">الكمية</th>
+          <th class="num" style="width:17%">سعر الوحدة</th>
+          <th class="num" style="width:17%">الإجمالي</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% items.forEach(function (it) { %>
+        <% var priced = Number(it.unit_price) > 0; %>
+        <tr>
+          <td><div class="item-name"><%= it.name %></div></td>
+          <td class="num"><%= it.qty %></td>
+          <td class="num"><%= priced ? egp(it.unit_price) : '—' %></td>
+          <td class="num"><%= priced ? egp(it.amount) : '—' %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+
+    <% if (items.some(function (it) { return !(Number(it.unit_price) > 0); })) { %>
+    <div class="pricehint">الأسعار مش مقسومة على الأصناف — الإجمالي <%= egp(inv.total) %> هو المتفق عليه.</div>
+    <% } %>
+    <div class="totals">
+      <div class="tbox">
+        <div class="trow"><span>عدد الأصناف</span><span class="amt"><%= inv.items %></span></div>
+        <div class="trow"><span>عدد القطع</span><span class="amt"><%= inv.pieces %></span></div>
+        <% if (inv.state !== 'paid') { %>
+        <div class="trow"><span>المدفوع من الفاتورة</span><span class="amt"><%= egp(inv.paidAmount) %></span></div>
+        <div class="trow"><span>المتبقي من الفاتورة</span><span class="amt"><%= egp(inv.due) %></span></div>
+        <% } %>
+        <div class="trow grand"><span>الإجمالي</span><span class="amt"><%= egp(inv.total) %></span></div>
+      </div>
+    </div>
+
+    <% var showNote = entry.note && !(items.length === 1 && String(entry.note).trim() === String(items[0].name).trim()); %>
+    <% if (showNote) { %><div class="inv-note">ملاحظات: <%= entry.note %></div><% } %>
+
+    <% var compactPays = inv.state === 'paid' && payments && payments.length && payments.length <= 2; %>
+    <% if (payments && payments.length && !compactPays) { %>
+    <div class="pays">
+      <div class="pays-h">الدفعات المسجلة على الفاتورة</div>
+      <table>
+        <thead>
+          <tr><th style="width:26%">التاريخ</th><th class="num" style="width:22%">المبلغ</th><th style="width:24%">طريقة الدفع</th><th style="width:28%">ملاحظات</th></tr>
+        </thead>
+        <tbody>
+          <% payments.forEach(function (p) { %>
+          <tr>
+            <td><%= arDate(p.entry_date) %></td>
+            <td class="num"><%= egp(p.amount) %></td>
+            <td><%= METHODS[p.method] || p.method || '' %></td>
+            <td><%= p.note || '' %></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+
+    <div class="paid">
+      <% if (inv.state === 'paid') { %>
+        <div class="stamp">مسددة</div>
+        <div class="payline">
+          <% if (payments && payments.length && compactPays) { %>
+          اتدفعت <b><%= egp(payments.reduce(function (t, p) { return t + Number(p.amount); }, 0)) %></b><% if (payments.length === 1) { %> في <%= arDate(payments[0].entry_date) %><% if (payments[0].method) { %> — <%= METHODS[payments[0].method] || payments[0].method %><% } %><% } else { %> على <%= payments.length %> دفعات<% } %> — مفيش مبلغ متبقٍ على العميل.
+          <% } else if (payments && payments.length) { %>
+          تم سداد الفاتورة بالكامل — الدفعات مسجلة فوق.
+          <% } else { %>
+          تم السداد<% if (inv.methodLabel) { %> عبر <%= inv.methodLabel %><% } %> — لا يوجد مبلغ متبقٍ على العميل.
+          <% } %>
+        </div>
+      <% } else { %>
+        <div class="stamp due">آجل — لسه فيه متبقي</div>
+        <div class="payline">
+          اتدفع من الفاتورة دي <b><%= egp(inv.paidAmount) %></b> وفاضل <b><%= egp(inv.due) %></b>.
+          <% if (inv.customerBalance > inv.due) { %><br>إجمالي اللي على العميل في الدفتر: <b><%= egp(inv.customerBalance) %></b>.<% } %>
+        </div>
+      <% } %>
+    </div>
+
+    <div class="note">جميع المبالغ بالجنيه المصري. هذه الفاتورة صادرة من دفتر حسابات 2M.</div>
+  </main>
+
+  <footer>
+    <div class="signs">
+      <div class="sign"><div class="line"></div><div class="lbl">توقيع العميل</div></div>
+      <div class="sign"><div class="line"></div><div class="lbl">عن 2M</div></div>
+    </div>
+    <div class="footrow">
+      <div>
+        <div class="thx">شكراً لتعاملك مع 2M</div>
+        <div class="slog">برفان بس مش لأي حد</div>
+      </div>
+      <div class="brandmini">2M</div>
+    </div>
+    <div class="contacts">
+      <span class="c"><b>محمد أحمد</b> <span class="num">0102 332 9598</span></span>
+      <span class="dot">·</span>
+      <span class="c"><b>محمد حجاج</b> <span class="num">0115 272 7136</span></span>
+    </div>
+  </footer>
+</div>
+<% if (paySaved) { %><div class="notice ok no-print">تم تسجيل الدفعة ✓</div><% } %>
+<% if (payError) { %><div class="notice bad no-print"><%= payError %></div><% } %>
+<% if (inv.due > 0) { %>
+<form class="paybox no-print" method="post" action="<%= base %>/entries/<%= entry.id %>/pay">
+  <div class="paybox-h">تسجيل دفعة على الفاتورة <%= inv.no %> · فاضل <b><%= egp(inv.due) %></b></div>
+  <div class="paybox-row">
+    <input name="amount" inputmode="decimal" placeholder="المبلغ" value="<%= inv.due %>" required>
+    <input type="date" name="entry_date" value="<%= today %>" required>
+    <select name="method">
+      <% Object.keys(METHODS).forEach(function (m) { %><option value="<%= m %>"><%= METHODS[m] %></option><% }) %>
+    </select>
+    <button class="tbtn primary" type="submit">تسجيل الدفعة</button>
+  </div>
+  <div class="paybox-note"><input name="note" placeholder="ملاحظات (اختياري)"></div>
+  <div class="payhint">المبلغ بيقلّل المتبقي على الفاتورة دي وبيتسجل باسم العميل. مش ممكن أكتر من المتبقي (<%= egp(inv.due) %>).</div>
+</form>
+<% } %>
+
+<%
+  var lines = items.length + (payments && payments.length ? payments.length : 0);
+  var dens = lines <= 6 ? 'a' : lines <= 10 ? 'b' : lines <= 15 ? 'c' : lines <= 22 ? 'd' : 'e';
+%>
+<script>
+  // الفاتورة صفحة واحدة: لو المحتوى عدّى ارتفاع A4، بنصغّر الورقة كلها بنسبة
+  // بسيطة بدل ما تتكسر لصفحة تانية (الطباعة في كروم بتحترم zoom).
+  (function () {
+    var A4 = 297 * 96 / 25.4;
+    var AR = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    function arNum(n) {
+      return String(n).split('').map(function (d) { return AR[Number(d)] || d; }).join('');
+    }
+    function markLast() {
+      var all = [].slice.call(document.querySelectorAll('.sheet'));
+      all.forEach(function (s, i) { s.classList.toggle('page-last', i === all.length - 1); });
+    }
+    function paginate() {
+      var sheet = document.querySelector('.sheet');
+      if (!sheet || sheet.dataset.paginated === '1') return;
+      var tbody = sheet.querySelector('tbody');
+      var rows = tbody ? [].slice.call(tbody.children) : [];
+      if (!rows.length) { markLast(); return; }
+      sheet.dataset.paginated = '1';
+      var table = sheet.querySelector('table');
+      // قياس ارتفاع الورقة من غير أسطر الجدول = الهيدر + بيانات الفاتورة + الإجماليات + الفوتر
+      var prevMin = sheet.style.minHeight;
+      var prevH = sheet.style.height;
+      sheet.style.minHeight = '0';
+      sheet.style.height = 'auto';
+      rows.forEach(function (r) { r.dataset.h = r.style.display || ''; r.style.display = 'none'; });
+      var overhead = sheet.scrollHeight;
+      rows.forEach(function (r) { r.style.display = r.dataset.h; });
+      var rowH = rows[0].offsetHeight || 1;
+      sheet.style.minHeight = prevMin;
+      sheet.style.height = prevH;
+      var avail = A4 - overhead - 6;
+      // ١) لو داخل في صفحة واحدة زي ما هو، خلاص
+      if (rows.length * rowH <= avail) { markLast(); return; }
+      // ٢) نصغّر صفوف الجدول بس (الهيدر والفوتر بحجمهم) لحد ما تدخل صفحة واحدة
+      var scale = avail / (rows.length * rowH);
+      if (scale >= 0.55) {
+        table.style.zoom = scale.toFixed(3);
+        markLast();
+        return;
+      }
+      // ٣) فاتورة طويلة جدًا: تقسيم ورقات، كل ورقة بهيدرها وفوترها وبأكبر حجم مقروء
+      var ZMIN = 0.8;
+      var cap = Math.max(1, Math.floor(avail / (rowH * ZMIN)));
+
+      var pages = Math.ceil(rows.length / cap);
+      var container = sheet.parentNode;
+      var lastOnly = ['.totals', '.paid', '.inv-note', '.pays', '.note'];
+      for (var p = 0; p < pages; p += 1) {
+        var clone = sheet.cloneNode(true);
+        clone.dataset.paginated = '1';
+        var clTable = clone.querySelector('table');
+        var count = Math.min(cap, rows.length - p * cap);
+        if (clTable) clTable.style.zoom = Math.min(1, avail / (count * rowH)).toFixed(3);
+        var ct = clone.querySelector('tbody');
+        [].slice.call(ct.children).forEach(function (r, i) {
+          if (i < p * cap || i >= (p + 1) * cap) r.parentNode.removeChild(r);
+        });
+        if (p < pages - 1) {
+          lastOnly.forEach(function (sel) {
+            [].slice.call(clone.querySelectorAll(sel)).forEach(function (n) { n.parentNode.removeChild(n); });
+          });
+        }
+        var f = clone.querySelector('footer');
+        if (f) {
+          var lbl = document.createElement('div');
+          lbl.className = 'pageno';
+          lbl.textContent = 'صفحة ' + arNum(p + 1) + ' من ' + arNum(pages) + ' · ' + (document.body.dataset.invno || '');
+          f.appendChild(lbl);
+        }
+        container.insertBefore(clone, sheet);
+      }
+      sheet.parentNode.removeChild(sheet);
+      markLast();
+    }
+    window.addEventListener('beforeprint', markLast);
+    if (document.readyState === 'complete') paginate();
+    else window.addEventListener('load', paginate);
+  })();
+</script>
+</body>
+</html>

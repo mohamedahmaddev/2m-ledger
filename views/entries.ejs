@@ -10,15 +10,41 @@
     </span>
   </div>
 
+  <% var qs = function (over) {
+    var cur = { kind: kind || '', month: month || '', state: state || '', customer: customerId || '' };
+    Object.keys(over).forEach(function (k) { cur[k] = over[k]; });
+    var parts = [];
+    Object.keys(cur).forEach(function (k) { if (cur[k]) parts.push(k + '=' + encodeURIComponent(cur[k])); });
+    return parts.length ? '?' + parts.join('&') : '';
+  }; %>
+
   <div class="chips wrap-all" style="flex-wrap:wrap;overflow:visible;gap:6px">
-    <a class="chip <%= kind ? '' : 'on' %>" href="<%= base %>/entries<%= month ? '?month=' + month : '' %>">الكل</a>
+    <a class="chip <%= kind || state ? '' : 'on' %>" href="<%= base %>/entries<%= qs({ kind: '', state: '' }) %>">الكل</a>
     <% Object.keys(KINDS).forEach(function (k) { if (k === 'opening') return; %>
-      <a class="chip <%= kind === k ? 'on' : '' %>" href="<%= base %>/entries?kind=<%= k %><%= month ? '&month=' + month : '' %>"><%= KINDS[k].label %></a>
+      <a class="chip <%= kind === k ? 'on' : '' %>" href="<%= base %>/entries<%= qs({ kind: k, state: '' }) %>"><%= KINDS[k].label %></a>
     <% }) %>
+  </div>
+
+  <div class="chips wrap-all" style="flex-wrap:wrap;overflow:visible;gap:6px;margin-top:6px">
+    <span class="muted" style="font-size:12px;align-self:center">حالة السداد:</span>
+    <a class="chip <%= state ? '' : 'on' %>" href="<%= base %>/entries<%= qs({ state: '' }) %>">الكل</a>
+    <a class="chip <%= state === 'paid' ? 'on' : '' %>" href="<%= base %>/entries<%= qs({ state: 'paid', kind: '' }) %>">مدفوعة</a>
+    <a class="chip <%= state === 'credit' ? 'on' : '' %>" href="<%= base %>/entries<%= qs({ state: 'credit', kind: '' }) %>">آجلة</a>
+    <a class="chip <%= state === 'partial' ? 'on' : '' %>" href="<%= base %>/entries<%= qs({ state: 'partial', kind: '' }) %>">جزئية</a>
   </div>
 
   <form class="inline-filter filter-stack" method="get" action="<%= base %>/entries" style="display:flex;flex-direction:column;align-items:stretch;gap:8px">
     <% if (kind) { %><input type="hidden" name="kind" value="<%= kind %>"><% } %>
+    <% if (state) { %><input type="hidden" name="state" value="<%= state %>"><% } %>
+    <label class="field" style="width:100%">
+      <span class="field-label">العميل</span>
+      <select name="customer" onchange="this.form.submit()" style="width:100%;padding:10px;border-radius:12px;border:1px solid rgba(120,130,150,.35);background:inherit;color:inherit;font:inherit">
+        <option value="" <%= customerId ? '' : 'selected' %>>كل العملاء</option>
+        <% (customers || []).forEach(function (c) { %>
+          <option value="<%= c.id %>" <%= Number(customerId) === Number(c.id) ? 'selected' : '' %>><%= c.name %><%= c.balance > 0 ? ' — عليه ' + egp(c.balance) : '' %></option>
+        <% }) %>
+      </select>
+    </label>
     <label class="field" style="width:100%">
       <span class="field-label">الشهر</span>
       <select name="month" onchange="this.form.submit()" style="width:100%;padding:10px;border-radius:12px;border:1px solid rgba(120,130,150,.35);background:inherit;color:inherit;font:inherit">
@@ -32,7 +58,7 @@
   </form>
 
   <% if (!entries.length) { %>
-    <div class="card"><p class="empty">مفيش حركات بالفلتر ده.</p></div>
+    <div class="card"><p class="empty"><%= state ? 'مفيش فواتير بالحالة دي' + (customerId ? ' للعميل ده' : '') + '.' : 'مفيش حركات بالفلتر ده.' %></p></div>
   <% } else { %>
   <ul class="rows wrap card">
     <% entries.forEach(function (e) { %>
@@ -41,10 +67,13 @@
         <span class="kind <%= e.tone %>"><%= e.kindLabel %></span>
         <span class="grow">
           <b><%= e.customer_name || e.note || e.kindLabel %></b>
-          <small><%= arDate(e.entry_date) %><%= e.kind === 'sale' && !e.paid ? ' · آجل' : (METHODS[e.method] ? ' · ' + METHODS[e.method] : '') %><%= e.category ? ' · ' + e.category : '' %><%= e.partner_name ? ' · ' + e.partner_name : '' %></small>
+          <small><%= arDate(e.entry_date) %><%= e.kind === 'sale' && !e.paid ? ' · آجل' : payerLabel(e) %><%= e.category ? ' · ' + e.category : '' %><%= e.partner_name && !isPocketPaid(e) ? ' · ' + e.partner_name : '' %></small>
         </span>
         <strong class="<%= e.tone %>"><bdi dir="ltr"><%= (e.tone === 'in' ? '+' : '−') + egp(e.amount) %></bdi></strong>
       </a>
+      <% if (e.kind === 'sale') { %>
+      <a class="inv-btn" href="<%= base %>/entries/<%= e.id %>/invoice" title="طباعة فاتورة <%= invoiceNo(e) %>" aria-label="طباعة فاتورة">فاتورة</a>
+      <% } %>
       <form method="post" action="<%= base %>/entries/<%= e.id %>/delete" onsubmit="return confirm('تحذف الحركة دي؟')">
         <button class="del" type="submit" aria-label="حذف">×</button>
       </form>

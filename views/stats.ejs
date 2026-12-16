@@ -38,6 +38,7 @@
       <span class="label">فلوس عند ناس بره</span>
       <strong class="in"><%= egp(Math.max(0, totals.receivables)) %></strong>
       <small>لسه محدش دفعهم</small>
+      <% if (totals.advances > 0) { %><small class="advnote">وفيه <%= egp(totals.advances) %> دفعة مقدمة من عميل — بضاعة لسه ماتسلمتش</small><% } %>
     </div>
   </div>
 
@@ -102,8 +103,8 @@
       <% partners.forEach(function (p) { %>
       <li>
         <span class="avatar"><%= p.name.trim().charAt(0) %></span>
-        <span class="grow"><b><%= p.name %></b><small><%= p.balance >= 0 ? 'ليه عند الصندوق' : 'عليه للصندوق' %></small></span>
-        <strong class="<%= p.balance >= 0 ? 'in' : 'out' %>"><%= egp(Math.abs(p.balance)) %></strong>
+        <span class="grow"><b><%= p.name %></b><small><%= p.net > 0 ? 'ليه عند الصندوق' : (p.net < 0 ? 'عليه للصندوق' : 'حسابه مسدد') %></small></span>
+        <strong class="<%= p.net >= 0 ? 'in' : 'out' %>"><%= egp(Math.abs(p.net)) %></strong>
       </li>
       <% }) %>
     </ul>

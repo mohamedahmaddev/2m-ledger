@@ -13,7 +13,26 @@
     <div class="hero-foot">
       <span>خد بضاعة بـ <b><%= egp(took) %></b></span>
       <span>دفع <b><%= egp(paid) %></b></span>
+      <% if (oldDebt > 0) { %><span>دين قديم <b><%= egp(oldDebt) %></b></span><% } %>
     </div>
+  </section>
+
+  <div class="print-pair">
+    <a class="btn primary" href="<%= base %>/customers/<%= customer.id %>/statement">طباعة كشف حساب · كل حركاته</a>
+    <a class="btn" href="<%= base %>/customers/<%= customer.id %>/statement?due=1">طباعة اللي عليه بس</a>
+  </div>
+
+  <section class="card">
+    <div class="card-head"><h2>تعديل الاسم</h2></div>
+    <form method="post" action="<%= base %>/customers/<%= customer.id %>/name" class="form">
+      <label class="field">
+        <span class="field-label">اسم العميل</span>
+        <input name="name" value="<%= customer.name %>" required maxlength="60" autocomplete="off">
+      </label>
+      <% if (nameError) { %><p class="muted" style="color:#c0392b"><%= nameError %></p><% } %>
+      <button class="btn wide" type="submit">حفظ الاسم</button>
+    </form>
+    <p class="muted">الاسم بس اللي بيتغير. حسابه وفواتيره وطلباته تفضل زي ما هي.</p>
   </section>
 
 
@@ -59,6 +78,19 @@
     </form>
   </section>
 
+  <section class="card form">
+    <div class="card-head"><h2>دين قديم</h2></div>
+    <form method="post" action="<%= base %>/customers/<%= customer.id %>/debt" class="form">
+      <div class="grid2">
+        <label class="field"><span class="field-label">المبلغ</span><input name="amount" inputmode="decimal" placeholder="0" required></label>
+        <label class="field"><span class="field-label">التاريخ</span><input type="date" name="entry_date" value="<%= today %>" required></label>
+      </div>
+      <label class="field"><span class="field-label">ملاحظة</span><input name="note" placeholder="مثال: دين قديم قبل ما نبدأ الدفتر" autocomplete="off"></label>
+      <button class="btn wide" type="submit">سجّل الدين القديم</button>
+    </form>
+    <p class="muted">حاجة كان عليها من قبل الدفتر: بتزيد اللي عليه بس، من غير ما تتسجل بيع ولا تدخل كاش. لما يدفعها، سجّل دفعة عادية وخلاص.</p>
+  </section>
+
   <% if (balance > 0) { %>
   <section class="card form">
     <div class="card-head"><h2>سجّل دفعة</h2></div>
@@ -67,12 +99,25 @@
         <label class="field"><span class="field-label">المبلغ</span><input name="amount" inputmode="decimal" placeholder="0" required></label>
         <label class="field"><span class="field-label">التاريخ</span><input type="date" name="entry_date" value="<%= today %>" required></label>
       </div>
+      <% if (openInvoices && openInvoices.length) { %>
+      <label class="field">
+        <span class="field-label">بيدفع على فاتورة؟ (اختياري)</span>
+        <select name="settles_entry_id">
+          <option value="">الأقدم الأول (تلقائي)</option>
+          <% openInvoices.forEach(function (f) { %><option value="<%= f.id %>"><%= f.label %></option><% }) %>
+        </select>
+      </label>
+      <% } %>
       <div class="field">
         <span class="field-label">طريقة الدفع</span>
         <select name="method">
           <% Object.keys(METHODS).forEach(function (m) { %><option value="<%= m %>"><%= METHODS[m] %></option><% }) %>
         </select>
       </div>
+      <label class="field" style="display:flex;align-items:center;gap:8px">
+        <input type="checkbox" name="held_outside" style="width:auto">
+        <span>الفلوس استلمها شريك ولسه معاه (مش في الصندوق)</span>
+      </label>
       <button class="btn primary wide" type="submit">سجّل الدفعة</button>
     </form>
     <p class="muted">الدفعة تنقص من حسابه على طول، وممكن تكون أقل من اللي عليه.</p>
@@ -92,19 +137,28 @@
   </section>
 
   <section class="card">
-    <div class="card-head"><h2>حركته</h2></div>
+    <div class="card-head"><h2>حركته وفواتيره</h2></div>
+    <div class="chips wrap-all" style="flex-wrap:wrap;overflow:visible;gap:6px;padding:0 2px 8px">
+      <a class="chip <%= state ? '' : 'on' %>" href="<%= base %>/customers/<%= customer.id %>">الكل</a>
+      <a class="chip <%= state === 'paid' ? 'on' : '' %>" href="<%= base %>/customers/<%= customer.id %>?state=paid">مدفوعة</a>
+      <a class="chip <%= state === 'credit' ? 'on' : '' %>" href="<%= base %>/customers/<%= customer.id %>?state=credit">آجلة</a>
+      <a class="chip <%= state === 'partial' ? 'on' : '' %>" href="<%= base %>/customers/<%= customer.id %>?state=partial">جزئية</a>
+    </div>
     <% if (!entries.length) { %>
-      <p class="empty">لسه مفيش حركات مع الشخص ده.</p>
+      <p class="empty"><%= state ? 'مفيش فواتير بالحالة دي.' : 'لسه مفيش حركات مع الشخص ده.' %></p>
     <% } else { %>
     <ul class="rows">
-      <% entries.forEach(function (e) { var isSale = e.kind === 'sale'; var t = isSale ? 'out' : 'in'; var lbl = isSale ? 'بيع آجل' : 'دفعة'; %>
+      <% entries.forEach(function (e) { var isSale = e.kind === 'sale'; var t = isSale && e.due > 0 ? 'out' : 'in'; var lbl = isSale ? (e.due > 0 ? 'بيع آجل' : 'بيع') : 'دفعة'; %>
       <li>
         <span class="kind <%= t %>"><%= lbl %></span>
         <span class="grow">
           <b><%= e.note || lbl %></b>
-          <small><%= arDate(e.entry_date) %> · الباقي بعده <%= egp(e.after) %></small>
+          <small><%= arDate(e.entry_date) %><% if (isSale && e.paidAmount > 0) { %> · مدفوع <%= egp(e.paidAmount) %><% } %><% if (isSale && e.due > 0) { %> · فاضل <%= egp(e.due) %><% } %> · الباقي بعده <%= egp(e.after) %><% if (isSale) { %> · فاتورة <%= invoiceNo(e) %><% } %></small>
         </span>
         <strong class="<%= t %>"><bdi dir="ltr"><%= (isSale ? '+' : '−') + egp(e.amount) %></bdi></strong>
+        <% if (isSale) { %>
+        <a class="inv-btn" href="<%= base %>/entries/<%= e.id %>/invoice" title="طباعة فاتورة <%= invoiceNo(e) %>" aria-label="طباعة فاتورة">فاتورة</a>
+        <% } %>
       </li>
       <% }) %>
     </ul>

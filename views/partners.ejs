@@ -38,6 +38,14 @@
       <span class="label">مساهمته في التمويل</span>
       <strong class="in"><%= egp(p.contributed) %></strong>
     </div>
+    <div class="net-line <%= p.net > 0 ? 'out' : (p.net < 0 ? 'in' : '') %>">
+      <span class="label">صافي الحساب</span>
+      <strong><%= egp(Math.abs(p.net)) %></strong>
+      <small>
+        <% if (p.net > 0) { %>المشروع مدين له بالمبلغ ده<% } else if (p.net < 0) { %>مدين للمشروع بالمبلغ ده<% } else { %>حسابه مسدد مع المشروع<% } %>
+        · مدين له <%= egp(p.loans_owed) %>، وخد من الصندوق <%= egp(p.withdrawn) %>
+      </small>
+    </div>
     <ul class="kv">
       <% if (fund.totalNeed > 0) { %>
       <li><span>نصيبه من التمويل</span><b><%= egp(p.share) %></b></li>
@@ -48,6 +56,48 @@
       <li><span>فلوس خدها من الصندوق</span><b><%= egp(p.withdrawn) %></b></li>
       <li><span>سلفة المشروع مدين له بيها</span><b class="<%= p.loans_owed > 0 ? 'out' : '' %>"><%= egp(p.loans_owed) %></b></li>
     </ul>
+
+    <% var st = statements && statements[p.id]; if (st && (st.loans.length || st.repayments.length)) { %>
+    <div class="loan-block">
+      <div class="loan-totals">
+        <span>إجمالي السلف <b><%= egp(st.loanTotal) %></b></span>
+        <span>اتسدد <b><%= egp(st.repaidTotal) %></b></span>
+        <span>الفاضل <b class="out"><%= egp(st.remaining) %></b></span>
+        <% if (st.owedToProject > 0) { %><span>مدين للمشروع <b class="in"><%= egp(st.owedToProject) %></b></span><% } %>
+      </div>
+
+      <p class="field-label">السلف (كل سلفة لوحدها)</p>
+      <ul class="loan-list">
+        <% st.loans.forEach(function (l) { %>
+        <li>
+          <span class="grow">
+            <b><%= l.label %></b>
+            <small><%= arDate(l.date) %> · اتسدد منها <%= egp(l.repaid) %><% if (l.repayments.length) { %> (<%= l.repayments.map(function (x) { return arDate(x.date); }).join('، ') %>)<% } %></small>
+          </span>
+          <span class="loan-nums">
+            <bdi dir="ltr"><%= egp(l.amount) %></bdi>
+            <small>فاضل <%= egp(l.remaining) %></small>
+          </span>
+        </li>
+        <% }) %>
+      </ul>
+
+      <% if (st.repayments.length) { %>
+      <p class="field-label">السداد</p>
+      <ul class="loan-list">
+        <% st.repayments.forEach(function (r) { %>
+        <li>
+          <span class="grow">
+            <b><%= r.label %></b>
+            <small><%= arDate(r.date) %><% if (r.allocations.length) { %> · اتوزّع على <%= r.allocations.map(function (a) { return arDate(a.date) + ' بـ' + egp(a.amount); }).join(' + ') %><% } %><% if (r.unallocated > 0) { %> · <%= egp(r.unallocated) %> زيادة عن السلف (بقى مدين للمشروع)<% } %></small>
+          </span>
+          <span class="loan-nums"><bdi dir="ltr"><%= egp(r.amount) %></bdi></span>
+        </li>
+        <% }) %>
+      </ul>
+      <% } %>
+    </div>
+    <% } %>
   </section>
   <% }) %>
 
@@ -86,6 +136,7 @@
           <option value="loan">سلفة للمشروع (هترجع)</option>
           <option value="loan_repay">رد سلفة لشريك</option>
           <option value="withdrawal">خد فلوس من الصندوق</option>
+          <option value="goods_taken">خد بضاعة على حسابه</option>
         </select>
       </div>
       <div class="grid2">
@@ -100,6 +151,19 @@
           <select name="method"><% Object.keys(METHODS).forEach(function (m) { %><option value="<%= m %>"><%= METHODS[m] %></option><% }) %></select>
         </label>
       </div>
+      <label class="field" id="loanTargetField">
+        <span class="field-label">على سلفة معيّنة؟ (اختياري — لو سيبتها فاضية بيتحسب على الأقدم الأول)</span>
+        <select name="loan_target_id" id="loanTarget">
+          <option value="">من غير تحديد</option>
+          <% (loanOptions || []).forEach(function (o) { %>
+          <option value="<%= o.id %>" data-partner="<%= o.partner_id %>"><%= o.partner %> · <%= arDate(o.date) %> · فاضل <%= egp(o.remaining) %></option>
+          <% }) %>
+        </select>
+      </label>
+      <label class="field" id="fromHandField" style="display:flex;align-items:center;gap:8px">
+        <input type="checkbox" name="from_partner_hand" value="on" style="width:auto">
+        <span class="muted">رد السلفة ده من فلوس كانت في إيد الشريك (مش خارجة من الصندوق)</span>
+      </label>
       <label class="field"><span class="field-label">ملاحظات</span><input name="note" placeholder="مثال: كملت نصيبي من فودافون كاش"></label>
       <button class="btn wide" type="submit">سجّل الحركة</button>
     </form>
@@ -133,5 +197,29 @@
     </ul>
   </section>
 </main>
+<script>
+(function () {
+  var kindSel = document.querySelector('form[action$="/partners/entry"] select[name="kind"]');
+  var partnerSel = document.querySelector('form[action$="/partners/entry"] select[name="partner_id"]');
+  var targetSel = document.getElementById('loanTarget');
+  var field = document.getElementById('loanTargetField');
+  if (!kindSel || !partnerSel || !targetSel || !field) return;
+  function sync() {
+    var repay = kindSel.value === 'loan_repay' || kindSel.value === 'withdrawal';
+    field.style.display = repay ? '' : 'none';
+    Array.prototype.forEach.call(targetSel.options, function (o) {
+      if (!o.value) return;
+      var ok = o.getAttribute('data-partner') === partnerSel.value;
+      o.hidden = !ok;
+      o.disabled = !ok;
+    });
+    var chosen = targetSel.options[targetSel.selectedIndex];
+    if (chosen && chosen.disabled) targetSel.value = '';
+  }
+  kindSel.addEventListener('change', sync);
+  partnerSel.addEventListener('change', sync);
+  sync();
+})();
+</script>
 <%- include('partials/nav') %>
 <%- include('partials/foot') %>

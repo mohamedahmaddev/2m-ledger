@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d0f">
+<title><%= title %> · 2M</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { background: #e9edf3; color: #141414; font-family: 'Cairo', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  html, body, .sheet, .sheet *, .toolbar, .toolbar * {
+    -webkit-print-color-adjust: exact; color-adjust: exact; print-color-adjust: exact;
+  }
+  .toolbar {
+    position: sticky; top: 0; z-index: 5;
+    display: flex; gap: 10px; justify-content: center; align-items: center;
+    padding: 12px; background: #0b0d0f;
+  }
+  .tbtn {
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 12px; padding: 10px 18px; font-family: inherit; font-size: 14px; font-weight: 700;
+    text-decoration: none; cursor: pointer; border: 1px solid rgba(217, 180, 92, .45);
+    background: #1a1f26; color: #f2efe6;
+  }
+  .tbtn.primary { background: linear-gradient(145deg, #e5c374, #c39c42); color: #1a1508; border-color: rgba(217, 180, 92, .6); }
+  .hint { color: #b6bdc7; font-size: 12px; line-height: 1.7; text-align: center; }
+  .hint b { color: #e8c874; }
+
+  .sheet {
+    position: relative; width: 210mm; min-height: 297mm; margin: 18px auto; background: #fff;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .18); padding: 0 0 30mm;
+  }
+  .band { background: #0b0d0f; color: #f6f1e2; padding: 12mm 16mm 9mm; position: relative; }
+  .band::after { content: ''; position: absolute; inset-inline: 0; bottom: 0; height: 1.6mm; background: linear-gradient(90deg, #d9b45c, #f0d79a, #d9b45c); }
+  .band-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .brand { font-size: 30pt; font-weight: 800; letter-spacing: 2px; color: #e8c874; line-height: 1; }
+  .brand small { display: block; font-size: 8pt; letter-spacing: 4px; color: #cfc7b2; margin-top: 2mm; }
+  .doc-title { text-align: left; }
+  .doc-title b { display: block; font-size: 16pt; font-weight: 800; }
+  .doc-title span { display: block; font-size: 8.5pt; color: #b9b2a1; letter-spacing: 1px; margin-top: 1.5mm; }
+
+  .meta { display: flex; gap: 4mm; padding: 9mm 16mm 0; }
+  .meta div { flex: 1; border: .35mm solid #e2dcc9; border-radius: 2mm; padding: 3mm 4mm; }
+  .meta span { display: block; font-size: 8pt; color: #8a8a8a; margin-bottom: 1mm; }
+  .meta b { display: block; font-size: 11pt; font-weight: 700; }
+
+  .sum { display: flex; gap: 4mm; padding: 5mm 16mm 0; }
+  .sum div { flex: 1; background: #faf7ef; border-radius: 2mm; padding: 3mm 4mm; }
+  .sum span { display: block; font-size: 8pt; color: #8a8a8a; }
+  .sum b { display: block; font-size: 13pt; font-weight: 800; margin-top: 1mm; font-variant-numeric: tabular-nums; }
+  .sum .due b { color: #a8641b; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 7mm; font-size: 9.5pt; }
+  thead th { background: #f4efe2; color: #5d5330; font-size: 8.5pt; font-weight: 700; text-align: right; padding: 2.6mm 4mm; }
+  thead th.num { text-align: left; }
+  tbody td { padding: 2.6mm 4mm; border-bottom: .3mm solid #efeade; vertical-align: top; }
+  tbody td.num { text-align: left; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tbody tr:nth-child(even) { background: #fcfbf7; }
+  .stmt-table { margin-inline: 16mm; width: auto; }
+  .stmt-table th:first-child, .stmt-table td:first-child { width: 26mm; white-space: nowrap; }
+  .stmt-table .desc { max-width: 74mm; }
+  tfoot td { padding: 3mm 4mm; font-weight: 800; background: #0b0d0f; color: #f6f1e2; font-variant-numeric: tabular-nums; }
+  tfoot td.num { text-align: left; }
+
+  .empty { margin: 10mm 16mm; padding: 6mm; border: .35mm dashed #d8d2c0; border-radius: 2mm; color: #8a8a8a; text-align: center; font-size: 10pt; }
+  .note { margin: 6mm 16mm 0; font-size: 8.5pt; color: #9a9a9a; line-height: 1.8; }
+  .signs { display: flex; gap: 26mm; margin: 10mm 16mm 7mm; }
+  .sign { width: 62mm; }
+  .sign .line { border-bottom: .35mm solid #cfc7b2; height: 10mm; }
+  .sign .lbl { font-size: 9pt; color: #8a8a8a; margin-top: 2mm; text-align: center; }
+  footer { position: absolute; inset-inline: 16mm; bottom: 14mm; }
+  .footrow { border-top: .35mm solid #e2dcc9; padding-top: 4mm; display: flex; justify-content: space-between; align-items: flex-end; }
+  footer .thx { font-size: 10.5pt; font-weight: 700; }
+  footer .slog { font-size: 9pt; color: #8a6d1f; margin-top: 1.5mm; }
+  footer .brandmini { font-size: 16pt; font-weight: 800; color: #d8d8d8; letter-spacing: 2px; }
+
+  @media screen and (max-width: 480px) {
+    .sheet { zoom: .46; margin: 10px auto; }
+    .toolbar { padding: 10px; flex-wrap: wrap; }
+    .hint { flex: 1 0 100%; font-size: 11px; }
+  }
+  @media screen and (min-width: 481px) and (max-width: 900px) {
+    .sheet { zoom: .72; margin: 12px auto; }
+  }
+  @media print {
+    body { background: #fff; }
+    .toolbar { display: none !important; }
+    html, body, .sheet, .sheet * { -webkit-print-color-adjust: exact; color-adjust: exact; print-color-adjust: exact; }
+    .sheet { width: 210mm; min-height: 297mm; margin: 0; box-shadow: none; }
+    thead { display: table-header-group; }
+    tr { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <a class="tbtn" href="<%= base %>/customers/<%= customer.id %>">رجوع للعميل</a>
+  <button class="tbtn primary" type="button" onclick="window.print()"><%= mode === 'due' ? 'اطبع اللي عليه' : 'اطبع كشف الحساب' %></button>
+  <a class="tbtn" href="<%= base %>/customers/<%= customer.id %>/statement<%= mode === 'due' ? '' : '?due=1' %>"><%= mode === 'due' ? 'كل حركاته' : 'اللي عليه بس' %></a>
+  <span class="hint">في نافذة الطباعة اختار <b>Color</b> عشان الألوان تطلع زي الشاشة، واقفل الهيدر والفوتر بتوع المتصفح.</span>
+</div>
+
+<div class="sheet">
+  <div class="band">
+    <div class="band-top">
+      <div class="brand">2M<small>PERFUMES</small></div>
+      <div class="doc-title">
+        <b><%= mode === 'due' ? 'المتبقي على العميل' : 'كشف حساب' %></b>
+        <span><%= mode === 'due' ? 'OUTSTANDING BALANCE' : 'STATEMENT OF ACCOUNT' %></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="meta">
+    <div><span>العميل</span><b><%= customer.name %></b></div>
+    <div><span>الفترة</span><b><%= from ? arDate(from) + ' — ' + arDate(to) : 'مفيش حركات' %></b></div>
+    <div><span>تاريخ الكشف</span><b><%= arDate(printedOn) %></b></div>
+  </div>
+
+  <% if (mode === 'due') { %>
+  <div class="sum">
+    <div><span>عدد الفواتير اللي عليها باقي</span><b><%= open.length %></b></div>
+    <div class="due"><span>إجمالي المتبقي عليه</span><b><%= egp(dueTotal) %></b></div>
+  </div>
+
+  <% if (!open.length) { %>
+  <div class="empty">مفيش أي مبلغ متبقي على العميل ده — حسابه مسدد بالكامل.</div>
+  <% } else { %>
+  <table class="stmt-table">
+    <thead>
+      <tr>
+        <th>التاريخ</th>
+        <th>الفاتورة</th>
+        <th class="desc">البيان</th>
+        <th class="num">إجمالي الفاتورة</th>
+        <th class="num">اتدفع منها</th>
+        <th class="num">المتبقي</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% open.forEach(function (o) { %>
+      <tr>
+        <td><%= arDate(o.date) %></td>
+        <td><%= o.no %></td>
+        <td class="desc"><%= o.note || '—' %></td>
+        <td class="num"><%= egp(o.total) %></td>
+        <td class="num"><%= o.paid ? egp(o.paid) : '—' %></td>
+        <td class="num"><%= egp(o.due) %></td>
+      </tr>
+      <% }) %>
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="5">إجمالي اللي عليه</td>
+        <td class="num"><%= egp(dueTotal) %></td>
+      </tr>
+    </tfoot>
+  </table>
+  <% } %>
+  <% } else { %>
+  <div class="sum">
+    <div><span>إجمالي المبيعات</span><b><%= egp(totals.debit) %></b></div>
+    <div><span>إجمالي المدفوع</span><b><%= egp(totals.credit) %></b></div>
+    <div class="due"><span>المتبقي عليه</span><b><%= egp(totals.balance) %></b></div>
+  </div>
+
+  <% if (!lines.length) { %>
+  <div class="empty">مفيش حركات مسجلة على العميل ده لحد دلوقتي.</div>
+  <% } else { %>
+  <table class="stmt-table">
+    <thead>
+      <tr>
+        <th>التاريخ</th>
+        <th class="desc">البيان</th>
+        <th class="num">عليه</th>
+        <th class="num">دفع</th>
+        <th class="num">الرصيد</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% lines.forEach(function (l) { %>
+      <tr>
+        <td><%= arDate(l.date) %></td>
+        <td class="desc"><%= l.label %></td>
+        <td class="num"><%= l.debit ? egp(l.debit) : '—' %></td>
+        <td class="num"><%= l.credit ? egp(l.credit) : '—' %></td>
+        <td class="num"><%= egp(l.balance) %></td>
+      </tr>
+      <% }) %>
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="2">الإجمالي (<%= totals.count %> حركة)</td>
+        <td class="num"><%= egp(totals.debit) %></td>
+        <td class="num"><%= egp(totals.credit) %></td>
+        <td class="num"><%= egp(totals.balance) %></td>
+      </tr>
+    </tfoot>
+  </table>
+  <% } %>
+  <% } %>
+
+  <div class="note"><% if (mode === 'due') { %>جميع المبالغ بالجنيه المصري. الورقة دي فيها الفواتير اللي لسه عليها باقي بس، بعد المدفوع وقت البيع وبعد أي دفعات اتسجلت. كشف الحساب الكامل بيتطبع من زرار «كل حركاته».<% } else { %>جميع المبالغ بالجنيه المصري. كشف الحساب ده صادر من دفتر حسابات 2M، وبيجمع كل الفواتير والدفعات المسجلة على العميل.<% } %></div>
+
+  <div class="signs">
+    <div class="sign"><div class="line"></div><div class="lbl">توقيع العميل</div></div>
+    <div class="sign"><div class="line"></div><div class="lbl">عن 2M</div></div>
+  </div>
+
+  <footer>
+    <div class="footrow">
+      <div>
+        <div class="thx">شكراً لتعاملك مع 2M</div>
+        <div class="slog">برفان بس مش لأي حد</div>
+      </div>
+      <div class="brandmini">2M</div>
+    </div>
+  </footer>
+</div>
+</body>
+</html>

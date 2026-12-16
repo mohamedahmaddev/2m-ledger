@@ -49,6 +49,12 @@ app.use(cookieSession({
   secure: process.env.COOKIE_SECURE === 'on',
 }));
 
+// صفحات الدفتر بتتحسب من الداتابيز كل مرة، فممنوع المتصفح يعرض نسخة قديمة
+app.use((req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, must-revalidate');
+  next();
+});
+
 app.use((req, res, next) => {
   res.locals.user = (req.session && req.session.user) || null;
   res.locals.egp = fmt.egp;
@@ -56,7 +62,10 @@ app.use((req, res, next) => {
   res.locals.arDate = fmt.arDate;
   res.locals.arMonth = fmt.arMonth;
   res.locals.KINDS = fmt.KINDS;
+  res.locals.invoiceNo = fmt.invoiceNo;
   res.locals.METHODS = fmt.METHODS;
+  res.locals.isPocketPaid = fmt.isPocketPaid;
+  res.locals.payerLabel = fmt.payerLabel;
   res.locals.today = fmt.today();
   res.locals.thisMonth = fmt.thisMonth();
   res.locals.base = BASE;

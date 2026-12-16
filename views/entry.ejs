@@ -8,14 +8,241 @@
   </div>
 
   <section class="hero detail-hero">
-    <span class="label"><%= entry.tone === 'in' ? 'داخل للمشروع' : 'خارج من المشروع' %></span>
+    <span class="label"><%= entry.kind === 'opening_debt' ? 'دين قديم على العميل · مش بيع'
+      : (entry.kind === 'goods_taken' ? 'بضاعة خدها على حسابه · الصندوق ما اتحركش'
+      : (entry.from_partner_hand ? 'اتسددت من فلوس كانت في إيد الشريك · الصندوق ما اتحركش'
+      : (entry.held_outside ? 'تحصيل استلمه شريك · مش داخل الصندوق'
+      : (entry.tone === 'in' ? 'داخل للمشروع' : 'خارج من المشروع')))) %></span>
     <strong class="amount <%= entry.tone %>"><%= egp(entry.amount) %></strong>
     <div class="hero-foot" style="justify-content:center">
       <span><%= arDate(entry.entry_date) %></span>
       <% if (entry.category) { %><span><%= entry.category %></span><% } %>
-      <% if (entry.kind === 'sale') { %><span><%= entry.paid ? 'اتدفع خلاص' : 'آجل' %></span><% } %>
+      <% if (entry.kind === 'sale') { %><span><%= entry.due > 0 ? (entry.paidAmount > 0 ? 'مدفوع ' + egp(entry.paidAmount) + ' · فاضل ' + egp(entry.due) : 'آجل') : 'اتدفع خلاص' %></span><% } %>
     </div>
   </section>
+
+  <% if (entry.kind === 'sale') { %>
+  <a class="btn primary wide" href="<%= base %>/entries/<%= entry.id %>/invoice" style="margin:12px 0 4px">طباعة فاتورة · <%= invoiceNo(entry) %></a>
+  <% } %>
+
+  <% if (items && items.length) { %>
+  <section class="card">
+    <div class="card-head"><h2>الأصناف (<%= items.length %>)</h2></div>
+    <ul class="items-list">
+      <% items.forEach(function (it) { %>
+      <%
+        var knownCost = it.product_cost !== null && it.product_cost !== undefined && it.product_cost > 0;
+        var lineCost = knownCost ? it.qty * it.product_cost : null;
+        var lineMargin = knownCost ? it.amount - lineCost : null;
+        // تكلفة الوحدة والسطر بتتكتب للبيع بس؛ في الشراء السعر هو التكلفة، والسطر اللي سعره مش مقسوم مالوش تكلفة تتكتب
+        var showCost = knownCost && entry.kind === 'sale';
+      %>
+      <li>
+        <span class="grow">
+          <b><%= it.name %></b>
+          <small><%= it.qty %> × <%= Number(it.unit_price) > 0 ? egp(it.unit_price) : '—' %><% if (showCost) { %> · تكلفة الوحدة <%= egp(it.product_cost) %><% } %></small>
+          <% if (showCost) { %>
+          <small class="muted">تكلفة السطر <%= egp(lineCost) %></small>
+          <% } %>
+        </span>
+        <strong><%= Number(it.unit_price) > 0 ? egp(it.amount) : '—' %></strong>
+      </li>
+      <% }) %>
+    </ul>
+  </section>
+  <% if (typeof itemsEditable !== 'undefined' && itemsEditable) { %>
+  <section class="card">
+    <div class="card-head"><h2>تعديل الأصناف</h2></div>
+    <% if (typeof itemsSaved !== 'undefined' && itemsSaved) { %><div class="toast">اتحفظت الأصناف ✓</div><% } %>
+    <% if (typeof itemsError !== 'undefined' && itemsError) { %><div class="alert"><%= itemsError %></div><% } %>
+    <details class="more">
+      <summary>افتح تعديل الأصناف — بيتحرك معاه المخزن والمبلغ</summary>
+      <form method="post" action="<%= base %>/entries/<%= entry.id %>/items" class="form" id="itemsEditForm">
+        <div class="items-head"><span>الصنف</span><span>الكمية</span><span>سعر الوحدة</span><span>الإجمالي</span><span></span></div>
+        <div class="items" id="editItems">
+          <% items.forEach(function (it) { %>
+          <div class="item-row">
+            <input class="i-name" name="item_name" value="<%= it.name %>" list="stockList2" autocomplete="off">
+            <input class="i-qty" name="item_qty" inputmode="decimal" value="<%= it.qty %>" autocomplete="off">
+            <input class="i-price" name="item_price" inputmode="decimal" value="<%= it.unit_price > 0 ? it.unit_price : '' %>" placeholder="—" autocomplete="off">
+            <span class="i-total">—</span>
+            <button type="button" class="i-del" aria-label="شيل الصنف">×</button>
+            <input type="hidden" class="i-prod" name="item_product_id" value="<%= it.product_id || '' %>">
+            <input type="hidden" class="i-new" name="item_new_stock" value="">
+            <input type="hidden" class="i-lnkval" name="item_link" value="<%= it.product_id ? '1' : '0' %>">
+            <label class="i-link"><input type="checkbox" class="i-lnk" <%= it.product_id ? 'checked' : '' %>> <%= (entry.kind === 'sale' || entry.kind === 'goods_taken') ? 'يتخصم من المخزن' : 'مرتبط بالمخزن' %></label>
+            <div class="stock-line" aria-live="polite"></div>
+          </div>
+          <% }) %>
+        </div>
+        <button type="button" class="btn sm" id="addEditItem">+ صنف</button>
+        <datalist id="stockList2">
+          <% (typeof products !== 'undefined' && products ? products : []).forEach(function (p) { %><option value="<%= p.name %>"><%= p.qty > 0 ? 'فاضل ' + p.qty : '' %></option><% }) %>
+        </datalist>
+        <div class="hint">مجموع الأصناف: <b id="itemsSum">—</b></div>
+        <label class="field"><span class="field-label">المبلغ المسجل على الحركة (جنيه)</span>
+          <input name="paid_total" inputmode="decimal" value="<%= entry.amount %>" autocomplete="off">
+          <small class="muted">سيبها زي ما هي لو الحركة مسجلة بمبلغ مختلف عن مجموع الأصناف</small>
+        </label>
+        <button class="btn primary wide" type="submit">حفظ الأصناف</button>
+      </form>
+    </details>
+  </section>
+  <script>
+  (function () {
+    var box = document.getElementById('editItems');
+    if (!box) return;
+    var prods = <%- JSON.stringify((typeof products !== 'undefined' && products ? products : []).map(function (p) { return { id: p.id, name: p.name, qty: p.qty }; })) %>;
+    var norm = function (v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase(); };
+    var byName = {};
+    prods.forEach(function (p) { byName[norm(p.name)] = p; });
+    var num = function (v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^\d.]/g, '')); return isFinite(n) ? n : 0; };
+    var money = function (n) { return (Math.round(n * 100) / 100).toLocaleString('en-US'); };
+    var rows = function () { return Array.prototype.slice.call(box.querySelectorAll('.item-row')); };
+    var syncRow = function (r) {
+      var lnk = r.querySelector('.i-lnk');
+      var prod = r.querySelector('.i-prod');
+      var nw = r.querySelector('.i-new');
+      var line = r.querySelector('.stock-line');
+      var lnkval = r.querySelector('.i-lnkval');
+      if (lnkval) lnkval.value = lnk.checked ? '1' : '0';
+      if (!lnk.checked) { prod.value = ''; nw.value = ''; line.className = 'stock-line'; line.textContent = 'مش مربوط بالمخزن'; return; }
+      var p = byName[norm(r.querySelector('.i-name').value)];
+      if (p) { prod.value = String(p.id); nw.value = ''; line.className = 'stock-line ok'; line.textContent = '✓ ' + p.name + (p.qty > 0 ? ' — فاضل ' + p.qty : ' — الكمية صفر'); }
+      else { prod.value = ''; nw.value = '1'; line.className = 'stock-line miss'; line.textContent = 'مش موجود في المخزن — هيتعمل صنف جديد'; }
+    };
+    var recalc = function () {
+      var sum = 0;
+      rows().forEach(function (r) {
+        var q = num(r.querySelector('.i-qty').value) || 1;
+        var p = num(r.querySelector('.i-price').value);
+        var tot = Math.round(q * p * 100) / 100;
+        r.querySelector('.i-total').textContent = tot ? '= ' + money(tot) : '—';
+        sum += tot;
+      });
+      var el = document.getElementById('itemsSum');
+      if (el) el.textContent = money(sum);
+      return sum;
+    };
+    box.addEventListener('input', function (e) { if (e.target && e.target.classList.contains('i-name')) syncRow(e.target.closest('.item-row')); recalc(); });
+    box.addEventListener('change', function (e) { if (e.target && e.target.classList.contains('i-lnk')) syncRow(e.target.closest('.item-row')); recalc(); });
+    box.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.i-del') : null;
+      if (!btn) return;
+      var row = btn.closest('.item-row');
+      if (rows().length > 1) row.remove();
+      recalc();
+    });
+    var add = document.getElementById('addEditItem');
+    if (add) add.addEventListener('click', function () {
+      var t = rows()[0].cloneNode(true);
+      Array.prototype.forEach.call(t.querySelectorAll('input'), function (i) {
+        if (i.type === 'checkbox') i.checked = false;
+        else i.value = '';
+      });
+      t.querySelector('.i-total').textContent = '—';
+      box.appendChild(t);
+      syncRow(t);
+      var n = t.querySelector('.i-name');
+      if (n) n.focus();
+    });
+    rows().forEach(syncRow);
+    recalc();
+  })();
+  </script>
+  <% } %>
+  <%
+    var costed = items.filter(function (it) { return it.product_cost !== null && it.product_cost !== undefined && it.product_cost > 0; });
+    var lineCostAll = costed.reduce(function (a, it) { return a + it.qty * it.product_cost; }, 0);
+    var missingItems = items.filter(function (it) { return !(it.product_cost !== null && it.product_cost !== undefined && it.product_cost > 0); });
+    var mixCostKnown = (mixes || []).reduce(function (a, m) { return a + m.cost; }, 0);
+    var mixMissing = (mixes || []).filter(function (m) { return !m.unit_cost; });
+    var knownCost = Math.round((lineCostAll + mixCostKnown) * 100) / 100;
+    var costComplete = missingItems.length === 0 && mixMissing.length === 0;
+  %>
+  <% if (entry.kind === 'sale' && (items.length || (mixes && mixes.length))) { %>
+  <section class="card">
+    <div class="card-head"><h2>التكلفة والهامش</h2></div>
+    <ul class="kv">
+      <li><span>تكلفة معروفة</span><b><%= egp(knownCost) %></b></li>
+      <% if (costComplete) { %>
+      <li><span>الهامش</span><b class="<%= entry.amount - knownCost >= 0 ? 'in' : 'out' %>"><%= egp(entry.amount - knownCost) %> (<%= entry.amount ? Math.round(((entry.amount - knownCost) / entry.amount) * 100) : 0 %>%)</b></li>
+      <% } else { %>
+      <li><span>الحالة</span><b class="out">التكلفة ناقصة — مفيش هامش محسوب</b></li>
+      <% if (missingItems.length) { %>
+      <li><span class="muted"><%= missingItems.length %> صنف في الفاتورة من غير تكلفة مسجلة: <%= missingItems.map(function (it) { return it.name; }).join(' · ') %></span></li>
+      <% } %>
+      <% if (mixMissing.length) { %>
+      <li><span class="muted">زيت في الخلطة من غير تكلفة: <%= mixMissing.map(function (m) { return m.name; }).join(' · ') %></span></li>
+      <% } %>
+      <% } %>
+    </ul>
+  </section>
+  <% } %>
+  <% } %>
+
+  <% if (entry.kind === 'sale' && mixes) { %>
+  <section class="card">
+    <div class="card-head">
+      <h2>الخلطة (زيوت الزجاجة)</h2>
+      <% if (mixes.length) { %><span class="pill"><%= mixes.reduce(function (a, m) { return a + m.grams; }, 0) %> جرام</span><% } %>
+    </div>
+    <% if (mixSaved) { %><div class="inline-saved">اتحفظ ✓</div><% } %>
+    <% if (mixes.length) { %>
+    <ul class="items-list">
+      <% mixes.forEach(function (m) { %>
+      <li>
+        <span class="grow">
+          <b><%= m.name %></b>
+          <small><%= m.grams %> جرام × <%= egp(m.unit_cost) %> · فاضل في المخزن <%= m.left_qty %> جرام</small>
+        </span>
+        <strong><%= egp(m.cost) %></strong>
+        <form method="post" action="<%= base %>/entries/<%= entry.id %>/mix/<%= m.id %>/delete" style="margin-inline-start:8px">
+          <button class="btn sm" type="submit" title="شيل السطر">×</button>
+        </form>
+      </li>
+      <% }) %>
+    </ul>
+    <ul class="kv">
+      <li><span>تكلفة معروفة من الخلطة</span><b><%= egp(mixCost) %></b></li>
+      <% if (mixes.some(function (m) { return !m.unit_cost; })) { %>
+      <li><span class="muted">فيه زيت في الخلطة من غير تكلفة مسجلة، فالتكلفة ناقصة.</span></li>
+      <% } %>
+    </ul>
+    <% } else { %>
+    <p class="hint">لسه مفيش خلطة مسجلة على الزجاجة دي. ضيف الزيوت بالجرام اللي دخلت فيها.</p>
+    <% } %>
+    <form method="post" action="<%= base %>/entries/<%= entry.id %>/mix" class="form">
+      <div class="grid2">
+        <label class="field"><span class="field-label">الزيت</span>
+          <select name="mix_product_id">
+            <% (products || []).filter(function (p) { return p.category === 'خامات وزيوت'; }).forEach(function (p) { %>
+            <option value="<%= p.id %>"><%= p.name %><%= p.cost_unverified ? ' — تكلفة غير مؤكدة' : (p.unit_cost ? ' — ' + egp(p.unit_cost) + '/جرام' : ' — من غير تكلفة') %></option>
+            <% }) %>
+          </select>
+        </label>
+        <label class="field"><span class="field-label">الجرامات</span><input name="mix_grams" inputmode="decimal" placeholder="مثال: 5"></label>
+      </div>
+      <button class="btn sm" type="submit">ضيف للخلطة</button>
+    </form>
+  </section>
+  <% } %>
+
+  <% if (payments && payments.length) { %>
+  <section class="card">
+    <div class="card-head"><h2>الدفعات على الفاتورة (<%= payments.length %>)</h2></div>
+    <ul class="items-list">
+      <% payments.forEach(function (p) { %>
+      <li>
+        <span class="grow">
+          <b><%= egp(p.amount) %></b>
+          <small><%= arDate(p.entry_date) %> · <%= METHODS[p.method] || p.method || '' %><%= p.note ? ' · ' + p.note : '' %></small>
+        </span>
+      </li>
+      <% }) %>
+    </ul>
+  </section>
+  <% } %>
 
   <section class="card">
     <div class="card-head"><h2>التفاصيل</h2></div>
@@ -23,13 +250,28 @@
       <li><span>النوع</span><b><%= entry.kindLabel %></b></li>
       <li><span>التاريخ</span><b><%= arDate(entry.entry_date) %></b></li>
       <li><span>المبلغ</span><b><%= egp(entry.amount) %></b></li>
-      <li><span>طريقة الدفع</span><b><%= METHODS[entry.method] || entry.method %></b></li>
-      <li><span>دفعها</span><b><%= entry.partner_name ? entry.partner_name + ' (من جيبه)' : 'من فلوس الصندوق' %></b></li>
+      <li><span>طريقة الدفع</span><b><% if (entry.kind === 'sale' && entry.due > 0) { %><%= entry.paidAmount > 0 ? 'آجل — مدفوع ' + egp(entry.paidAmount) : 'آجل' %><% } else { %><%= METHODS[entry.method] || entry.method %><% } %></b></li>
+      <% if (entry.kind === 'purchase' || entry.kind === 'expense') { %><li><span>دفعها</span><b><%= entry.partner_name ? entry.partner_name + (entry.from_partner_hand ? ' (من الفلوس اللي معاه)' : ' (من جيبه)') : 'من فلوس الصندوق' %></b></li><% } %>
       <% if (entry.customer_name) { %><li><span>العميل</span><b><a class="link" href="<%= base %>/customers/<%= entry.customer_id %>"><%= entry.customer_name %></a></b></li><% } %>
       <% if (entry.category) { %><li><span>التصنيف</span><b><%= entry.category %></b></li><% } %>
-      <% if (entry.kind === 'sale') { %><li><span>الحالة</span><b><%= entry.paid ? 'اتدفع خلاص' : 'آجل على العميل' %></b></li><% } %>
+      <% if (entry.held_outside) { %><li><span>الفلوس</span><b>استلمها شريك ولسه معاه — مش في الصندوق</b></li><% } %>
+      <% if (entry.kind === 'goods_taken') { %><li><span>الفلوس</span><b>اتخصمت من حسابه بضاعة — الصندوق ما اتحركش</b></li>
+      <% } else if (entry.from_partner_hand) { %><li><span>الفلوس</span><b>اتخصمت من فلوس كانت في إيد الشريك — مش خارجة من الصندوق</b></li><% } %>
+      <% if (entry.kind === 'sale') { %>
+      <li><span>المدفوع</span><b><%= egp(entry.paidAmount || 0) %></b></li>
+      <li><span>المتبقي</span><b><%= entry.due > 0 ? egp(entry.due) + ' (آجل على العميل)' : 'خلص' %></b></li>
+      <% } %>
       <% if (entry.created_at_label) { %><li><span>اتسجلت</span><b><%= entry.created_at_label %></b></li><% } %>
     </ul>
+    <% if (typeof lots !== 'undefined' && lots && lots.length) { %>
+      <p class="field-label" style="margin-top:14px">من أي شراء</p>
+      <ul class="kv">
+        <% lots.forEach(function (l) { %>
+          <li><span><%= l.received_at_label %></span><b><%= l.qty %> × <%= egp(l.unit_cost) %></b></li>
+        <% }) %>
+        <li><span>التكلفة المحسوبة للوحدة</span><b><%= egp(entry.unit_cost) %></b></li>
+      </ul>
+    <% } %>
     <p class="field-label" style="margin-top:14px">الوصف</p>
     <p class="note-full"><%= entry.note || 'مفيش وصف.' %></p>
   </section>
@@ -38,7 +280,7 @@
     <div class="card-head"><h2>تعديل الحركة</h2></div>
     <form method="post" action="<%= base %>/entries/<%= entry.id %>/edit" class="form">
       <div class="grid2">
-        <label class="field"><span class="field-label">المبلغ</span><input name="amount" inputmode="decimal" value="<%= entry.amount %>" required></label>
+        <label class="field"><span class="field-label">المبلغ<%= items && items.length > 1 ? ' (مجموع الأصناف)' : '' %></span><input name="amount" inputmode="decimal" value="<%= entry.amount %>" required <%= items && items.length > 1 ? 'readonly' : '' %>></label>
         <label class="field"><span class="field-label">التاريخ</span><input type="date" name="entry_date" value="<%= entry.entry_date %>" required></label>
       </div>
       <div class="grid2">
@@ -56,7 +298,7 @@
       </div>
       <label class="field"><span class="field-label">الوصف</span><input name="note" value="<%= entry.note || '' %>"></label>
       <% if (entry.kind === 'sale') { %>
-      <label class="check"><input type="checkbox" name="paid" <%= entry.paid ? 'checked' : '' %>><span>اتدفع خلاص (لو مش متعلم، يتحسب آجل على العميل)</span></label>
+      <label class="field"><span class="field-label">المدفوع من العميل (جنيه)</span><input name="paid_amount" inputmode="decimal" value="<%= entry.paidAmount || 0 %>"></label>
       <% } %>
       <button class="btn primary wide" type="submit">حفظ التعديل</button>
     </form>

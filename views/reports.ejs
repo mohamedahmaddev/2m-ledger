@@ -43,7 +43,7 @@
     <div class="card-head"><h2>حساب الشركاء</h2></div>
     <ul class="kv">
       <% partners.forEach(function (p) { %>
-      <li><span><%= p.name %></span><b class="<%= p.balance >= 0 ? 'in' : 'out' %>"><%= egp(p.balance) %></b></li>
+      <li><span><%= p.name %><small class="muted" style="margin-inline-start:6px"><%= p.net > 0 ? 'المشروع مدين له' : (p.net < 0 ? 'مدين للمشروع' : 'حسابه مسدد') %></small></span><b class="<%= p.net >= 0 ? 'in' : 'out' %>"><%= egp(Math.abs(p.net)) %></b></li>
       <% }) %>
     </ul>
   </section>
