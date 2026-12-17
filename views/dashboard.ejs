@@ -16,13 +16,13 @@
   <div class="grid2">
     <div class="card stat">
       <span class="label">فلوس عند ناس بره</span>
-      <strong class="in"><%= egp(Math.max(0, summary.receivables)) %></strong>
+      <strong><%= egp(Math.max(0, summary.receivables)) %></strong>
       <small>بضاعة بالآجل لسه محدش دفعها</small>
       <% if (summary.advances > 0) { %><small class="advnote">وفيه <%= egp(summary.advances) %> دفعة مقدمة من عميل — بضاعة لسه ماتسلمتش</small><% } %>
     </div>
     <div class="card stat">
       <span class="label"><% if (netTotal < 0) { %>شركاء مدينين للمشروع<% } else { %>سلف الشركاء<% } %></span>
-      <strong class="<%= netTotal < 0 ? 'in' : 'out' %>"><%= egp(Math.abs(netTotal)) %></strong>
+      <strong class="<%= netTotal < 0 ? '' : 'out' %>"><%= egp(Math.abs(netTotal)) %></strong>
       <small><% if (withdrawnTotal > 0) { %>الصافي بعد اللي خدوه · سلفة <%= egp(loansTotal) %> · خدوا <%= egp(withdrawnTotal) %><% if (depositedTotal > 0) { %> ورجّعوا <%= egp(depositedTotal) %><% } %><% } else { %>المشروع مدين بيها وترجع<% } %></small>
     </div>
   </div>
@@ -34,7 +34,7 @@
       <li>
         <span class="avatar"><%= p.name.trim().charAt(0) %></span>
         <span class="grow"><b><%= p.name %></b><small>مساهمته <%= egp(p.contributed) %><% if (p.loans_owed > 0) { %> · سلفة <%= egp(p.loans_owed) %><% } %> · الصافي <%= egp(p.net) %></small></span>
-        <strong class="<%= p.loans_owed > 0 ? 'out' : 'in' %>"><%= egp(p.loans_owed > 0 ? p.loans_owed : p.contributed) %></strong>
+        <strong class="<%= p.loans_owed > 0 ? 'out' : '' %>"><%= egp(p.loans_owed > 0 ? p.loans_owed : p.contributed) %></strong>
       </li>
       <% }) %>
     </ul>
@@ -47,7 +47,7 @@
       <% debtors.forEach(function (c) { %>
       <li>
         <a class="grow" href="<%= base %>/customers/<%= c.id %>"><b><%= c.name %></b><small><%= c.sales_count %> عملية</small></a>
-        <strong class="out"><%= egp(c.balance) %></strong>
+        <strong><%= egp(c.balance) %></strong>
       </li>
       <% }) %>
     </ul>

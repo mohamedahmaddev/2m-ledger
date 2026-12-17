@@ -34,7 +34,7 @@
         <li><span>تكلفة الوحدة</span><b><%= egp(p.unit_cost) %><% if (p.cost_unverified) { %> <small class="muted">— غير مؤكدة</small><% } %></b></li>
         <% if (p.price) { %><li><span>سعر البيع</span><b><%= egp(p.price) %></b></li><% } %>
         <% if (p.price && p.unit_cost) { %><li><span>الهامش للوحدة</span><b class="<%= p.price - p.unit_cost >= 0 ? 'in' : 'out' %>"><%= egp(p.price - p.unit_cost) %> (<%= Math.round(((p.price - p.unit_cost) / p.price) * 100) %>%)</b></li><% } %>
-        <li><span>قيمته</span><b class="in"><%= egp(p.value) %></b></li>
+        <li><span>قيمته</span><b><%= egp(p.value) %></b></li>
       </ul>
       <% if (p.lots && p.lots.length) { %>
       <details class="more">

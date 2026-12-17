@@ -27,7 +27,7 @@
         <small><%= c.sales_count %> عملية · إجمالي <%= egp(c.total_sales) %><%= c.pending_orders ? ' · ' + c.pending_orders + ' طلب قيد التجهيز' : '' %></small>
       </a>
       <% if (c.balance > 0) { %>
-        <strong class="out"><%= egp(c.balance) %></strong>
+        <strong><%= egp(c.balance) %></strong>
       <% } else if (c.balance < 0) { %>
         <strong class="in">دفع زيادة <%= egp(-c.balance) %></strong>
       <% } else { %>

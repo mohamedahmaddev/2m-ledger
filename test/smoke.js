@@ -113,7 +113,10 @@ async function req(pathname, opts = {}) {
   check('cash back to 300', Number(after.summary.cash) === 300, JSON.stringify(after.summary));
 
   const reports = await req('/reports');
-  check('reports render', reports.status === 200 && reports.text.includes('صافي الشهر'));
+  check('reports render', reports.status === 200 && reports.text.includes('المبيعات ناقص المشتريات'));
+  check('the reports page does not call that line profit', !reports.text.includes('صافي الشهر') && reports.text.includes('مش ربح'));
+  const statsPage = await req('/stats');
+  check('stats does not show a profit when sales have no cost', statsPage.status === 200 && statsPage.text.includes('الربح مش محسوب'), 'expected the warning line');
 
   // «حساب الشركاء» في التقارير كان بيقرا عمود مش موجود (balance) فكان بيطبع صفر
   // للكل. لازم يطبع صافي حساب الشريك نفسه اللي في /api/summary.

@@ -13,10 +13,10 @@
   </form>
 
   <div class="grid2">
-    <div class="card stat"><span class="label">مبيعات</span><strong class="in"><%= egp(summary.sales_total) %></strong></div>
-    <div class="card stat"><span class="label">تحصيلات</span><strong class="in"><%= egp(summary.collections_total) %></strong></div>
+    <div class="card stat"><span class="label">مبيعات</span><strong><%= egp(summary.sales_total) %></strong></div>
+    <div class="card stat"><span class="label">تحصيلات</span><strong><%= egp(summary.collections_total) %></strong></div>
     <div class="card stat"><span class="label">مشتريات ومصاريف</span><strong class="out"><%= egp(summary.spend_total) %></strong></div>
-    <div class="card stat"><span class="label">صافي الشهر</span><strong class="<%= summary.net >= 0 ? 'in' : 'out' %>"><%= egp(summary.net) %></strong></div>
+    <div class="card stat"><span class="label">المبيعات ناقص المشتريات</span><strong><%= egp(summary.net) %></strong><small>مش ربح — المشتريات بتتحسب كاملة في الشهر اللي اتدفعت فيه</small></div>
   </div>
 
   <section class="card">
@@ -34,7 +34,7 @@
     <div class="card-head"><h2>حركة الفلوس حسب الطريقة</h2></div>
     <ul class="kv">
       <% methods.forEach(function (m) { %>
-      <li><span><%= METHODS[m.method] || m.method %></span><b class="<%= m.net >= 0 ? 'in' : 'out' %>"><%= egp(m.net) %></b></li>
+      <li><span><%= METHODS[m.method] || m.method %></span><b class="<%= m.net > 0 ? 'in' : (m.net < 0 ? 'out' : '') %>"><%= egp(m.net) %></b></li>
       <% }) %>
     </ul>
   </section>
@@ -43,7 +43,7 @@
     <div class="card-head"><h2>حساب الشركاء</h2></div>
     <ul class="kv">
       <% partners.forEach(function (p) { %>
-      <li><span><%= p.name %><small class="muted" style="margin-inline-start:6px"><%= p.net > 0 ? 'المشروع مدين له' : (p.net < 0 ? 'مدين للمشروع' : 'حسابه مسدد') %></small></span><b class="<%= p.net >= 0 ? 'in' : 'out' %>"><%= egp(Math.abs(p.net)) %></b></li>
+      <li><span><%= p.name %><small class="muted" style="margin-inline-start:6px"><%= p.net > 0 ? 'المشروع مدين له' : (p.net < 0 ? 'مدين للمشروع' : 'حسابه مسدد') %></small></span><b class="<%= p.net > 0 ? 'in' : '' %>"><%= egp(Math.abs(p.net)) %></b></li>
       <% }) %>
     </ul>
   </section>

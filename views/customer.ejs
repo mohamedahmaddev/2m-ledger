@@ -148,7 +148,7 @@
       <p class="empty"><%= state ? 'مفيش فواتير بالحالة دي.' : 'لسه مفيش حركات مع الشخص ده.' %></p>
     <% } else { %>
     <ul class="rows">
-      <% entries.forEach(function (e) { var isSale = e.kind === 'sale'; var t = isSale && e.due > 0 ? 'out' : 'in'; var lbl = isSale ? (e.due > 0 ? 'بيع آجل' : 'بيع') : 'دفعة'; %>
+      <% entries.forEach(function (e) { var isSale = e.kind === 'sale'; var t = isSale && e.due > 0 ? '' : 'in'; var lbl = isSale ? (e.due > 0 ? 'بيع آجل' : 'بيع') : 'دفعة'; %>
       <li>
         <span class="kind <%= t %>"><%= lbl %></span>
         <span class="grow">

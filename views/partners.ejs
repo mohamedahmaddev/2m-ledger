@@ -36,9 +36,9 @@
     </div>
     <div class="balance-line">
       <span class="label">مساهمته في التمويل</span>
-      <strong class="in"><%= egp(p.contributed) %></strong>
+      <strong><%= egp(p.contributed) %></strong>
     </div>
-    <div class="net-line <%= p.net > 0 ? 'out' : (p.net < 0 ? 'in' : '') %>">
+    <div class="net-line <%= p.net > 0 ? 'in' : '' %>">
       <span class="label">صافي الحساب</span>
       <strong><%= egp(Math.abs(p.net)) %></strong>
       <small>
@@ -49,7 +49,7 @@
     <ul class="kv">
       <% if (fund.totalNeed > 0) { %>
       <li><span>نصيبه من التمويل</span><b><%= egp(p.share) %></b></li>
-      <li><span>الفرق (دفع زيادة / ناقص)</span><b class="<%= p.diff >= 0 ? 'in' : 'out' %>"><%= egp(Math.abs(p.diff)) %> <%= p.diff >= 0 ? 'زيادة' : 'ناقص' %></b></li>
+      <li><span>الفرق (دفع زيادة / ناقص)</span><b><%= egp(Math.abs(p.diff)) %> <%= p.diff >= 0 ? 'زيادة' : 'ناقص' %></b></li>
       <% } %>
       <li><span>فلوس حطها</span><b><%= egp(p.deposited) %></b></li>
       <li><span>حاجات دفعها من جيبه</span><b><%= egp(p.paid_out_of_pocket) %></b></li>
@@ -63,7 +63,7 @@
         <span>إجمالي السلف <b><%= egp(st.loanTotal) %></b></span>
         <span>اتسدد <b><%= egp(st.repaidTotal) %></b></span>
         <span>الفاضل <b class="out"><%= egp(st.remaining) %></b></span>
-        <% if (st.owedToProject > 0) { %><span>مدين للمشروع <b class="in"><%= egp(st.owedToProject) %></b></span><% } %>
+        <% if (st.owedToProject > 0) { %><span>مدين للمشروع <b><%= egp(st.owedToProject) %></b></span><% } %>
       </div>
 
       <p class="field-label">السلف (كل سلفة لوحدها)</p>

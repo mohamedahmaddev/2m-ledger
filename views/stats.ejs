@@ -11,15 +11,19 @@
     <strong class="hero-num"><%= egp(totals.sales_total) %></strong>
     <div class="hero-foot">
       <span><%= totals.sales_count %> عملية بيع</span>
-      <span>ربح البيع <b class="<%= totals.profit >= 0 ? 'in' : 'out' %>"><%= egp(totals.profit) %></b></span>
+      <% if (totals.sales_missing_cost > 0) { %><span>الربح مش محسوب — <%= totals.sales_missing_cost %> بيعة من غير تكلفة</span><% } else { %><span>ربح البيع <b class="<%= totals.profit >= 0 ? 'in' : 'out' %>"><%= egp(totals.profit) %></b></span><% } %>
     </div>
   </section>
 
   <div class="grid2">
     <div class="card stat">
-      <span class="label">ربح البيع</span>
-      <strong class="<%= totals.profit >= 0 ? 'in' : 'out' %>"><%= egp(totals.profit) %></strong>
-      <small>مبيعات ناقص تكلفة اللي اتباع</small>
+      <span class="label">تكلفة البضاعة اللي اتباعت</span>
+      <strong><%= egp(totals.cogs) %></strong>
+      <% if (totals.sales_missing_cost > 0) { %>
+      <small class="out"><%= totals.sales_missing_cost %> بيعة من غير تكلفة مسجلة — الربح مش محسوب</small>
+      <% } else { %>
+      <small>مبيعات ناقص التكلفة = <%= egp(totals.profit) %></small>
+      <% } %>
     </div>
     <div class="card stat">
       <span class="label">قيمة المخزن</span>
@@ -36,7 +40,7 @@
     </div>
     <div class="card stat">
       <span class="label">فلوس عند ناس بره</span>
-      <strong class="in"><%= egp(Math.max(0, totals.receivables)) %></strong>
+      <strong><%= egp(Math.max(0, totals.receivables)) %></strong>
       <small>لسه محدش دفعهم</small>
       <% if (totals.advances > 0) { %><small class="advnote">وفيه <%= egp(totals.advances) %> دفعة مقدمة من عميل — بضاعة لسه ماتسلمتش</small><% } %>
     </div>
@@ -104,7 +108,7 @@
       <li>
         <span class="avatar"><%= p.name.trim().charAt(0) %></span>
         <span class="grow"><b><%= p.name %></b><small><%= p.net > 0 ? 'ليه عند الصندوق' : (p.net < 0 ? 'عليه للصندوق' : 'حسابه مسدد') %></small></span>
-        <strong class="<%= p.net >= 0 ? 'in' : 'out' %>"><%= egp(Math.abs(p.net)) %></strong>
+        <strong class="<%= p.net > 0 ? 'in' : '' %>"><%= egp(Math.abs(p.net)) %></strong>
       </li>
       <% }) %>
     </ul>
@@ -114,7 +118,7 @@
     <div class="card-head"><h2>الشهور اللي فيها حركة</h2></div>
     <ul class="kv">
       <% monthly.forEach(function (m) { %>
-      <li><span><%= m.label %></span><b class="in">بيع <%= egp(m.sales) %></b></li>
+      <li><span><%= m.label %></span><b>بيع <%= egp(m.sales) %></b></li>
       <% }) %>
     </ul>
   </section>

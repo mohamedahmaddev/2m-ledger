@@ -29,6 +29,11 @@ async function summary() {
       coalesce(sum(case when kind in ('purchase','expense') then amount else 0 end), 0) as spend_total,
       coalesce(sum(case when kind = 'sale' then coalesce(qty, 0) * coalesce(unit_cost, 0) else 0 end), 0) as cogs,
       coalesce(sum(case when kind = 'collection' then amount else 0 end), 0) as collections_total,
+      (select count(*) from live_entries e where e.kind = 'sale' and (
+         (not exists (select 1 from entry_items i where i.entry_id = e.id) and coalesce(e.unit_cost, 0) = 0)
+         or exists (select 1 from entry_items i left join products p on p.id = i.product_id
+                    where i.entry_id = e.id and (p.id is null or p.cost_unverified or coalesce(p.unit_cost, 0) = 0))
+      ))::int as sales_missing_cost,
       coalesce(sum(case when kind = 'sale' then amount else 0 end), 0)
         - coalesce(sum(case when kind in ('purchase','expense') then amount else 0 end), 0) as gross_profit
     from live_entries`);
